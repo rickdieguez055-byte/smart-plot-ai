@@ -1,59 +1,100 @@
 library api_config;
 
-import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:convert';
+import 'dart:io' show Platform, File, Directory;
+import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
 
 class ApiConfig {
+  /// Generation request timeout in seconds (coordinated with backend)
   static const int requestTimeoutSeconds = 45;
 
   /// Default local gateway port
   static const int defaultPort = 5000;
 
-  /// Determines default base URL based on runtime platform
-  static String get defaultBaseUrl {
-    if (kIsWeb) {
-      return 'http://127.0.0.1:$defaultPort';
-    }
-    try {
-      if (Platform.isIOS) {
-        // On iOS physical devices, 127.0.0.1 refers to the iPhone itself.
-        // Default to the local Wi-Fi IP of the host development computer
-        return 'http://192.168.18.11:$defaultPort';
-      }
-      if (Platform.isAndroid) {
-        // Physical devices with `adb reverse tcp:5000 tcp:5000` connect via 127.0.0.1.
-        // For emulators, 10.0.2.2 is also available in the presets.
-        return 'http://127.0.0.1:$defaultPort';
-      }
-    } catch (_) {}
-    return 'http://127.0.0.1:$defaultPort';
-  }
+  /// Default Production Cloud HTTPS Gateway URL.
+  /// Can be overridden at compile time via:
+  /// flutter build apk --dart-define=BACKEND_URL=https://your-server-domain.com
+  static const String productionBaseUrl = String.fromEnvironment(
+    'BACKEND_URL',
+    defaultValue: 'https://smartplot-ai-production.up.railway.app',
+  );
 
-  /// Preset environment URLs for quick switching in UI
+  /// Preset environment URLs for quick switching and fallback in UI
   static const List<Map<String, String>> presets = [
     {
-      'label': 'Local Wi-Fi Host (192.168.18.11:5000)',
-      'url': 'http://192.168.18.11:5000',
-    },
-    {
-      'label': 'Physical Device USB Reverse (127.0.0.1:5000)',
-      'url': 'http://127.0.0.1:5000',
+      'label': 'Production Cloud HTTPS (Remote)',
+      'url': 'https://smartplot-ai-production.up.railway.app',
     },
     {
       'label': 'Cloud HTTPS Gateway (https://api.smartplot.ai)',
       'url': 'https://api.smartplot.ai',
     },
     {
-      'label': 'Android Emulator (10.0.2.2:5000)',
-      'url': 'http://10.0.2.2:5000',
+      'label': 'Local Wi-Fi Host (192.168.18.11:5000)',
+      'url': 'http://192.168.18.11:5000',
     },
     {
-      'label': 'Localhost / Windows Desktop (127.0.0.1:5000)',
+      'label': 'Android Physical USB Reverse (127.0.0.1:5000)',
       'url': 'http://127.0.0.1:5000',
     },
     {
-      'label': 'Direct AI Microservice (127.0.0.1:8000)',
-      'url': 'http://127.0.0.1:8000',
+      'label': 'Android Emulator (10.0.2.2:5000)',
+      'url': 'http://10.0.2.2:5000',
     },
   ];
+
+  /// Resolves the default base URL.
+  /// Always defaults to the persistent Cloud HTTPS backend for independent mobile usage.
+  static String get defaultBaseUrl {
+    // 1. Check if user configured a persistent custom URL in app settings
+    final saved = getSavedBaseUrl();
+    if (saved != null && saved.trim().isNotEmpty) {
+      return saved.trim();
+    }
+
+    // 2. Default to remote HTTPS cloud backend (works without laptop/USB)
+    return productionBaseUrl;
+  }
+
+  /// Resolves path to persistent local backend configuration file
+  static File _getConfigFile() {
+    try {
+      if (!kIsWeb && Platform.isAndroid) {
+        final dir = Directory('/data/user/0/com.smartplot.ai.smartplotAiModule/files');
+        if (dir.existsSync()) {
+          return File('${dir.path}/smartplot_server_url.txt');
+        }
+      }
+      final temp = Directory.systemTemp.path;
+      return File('$temp/smartplot_server_url.txt');
+    } catch (_) {
+      return File('smartplot_server_url.txt');
+    }
+  }
+
+  /// Retrieves user-saved custom base URL from disk
+  static String? getSavedBaseUrl() {
+    try {
+      final file = _getConfigFile();
+      if (file.existsSync()) {
+        final text = file.readAsStringSync().trim();
+        if (text.startsWith('http://') || text.startsWith('https://')) {
+          return text;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Persists user-configured base URL to disk across app restarts
+  static void saveBaseUrl(String url) {
+    try {
+      final file = _getConfigFile();
+      final parent = file.parent;
+      if (!parent.existsSync()) {
+        parent.createSync(recursive: true);
+      }
+      file.writeAsStringSync(url.trim());
+    } catch (_) {}
+  }
 }

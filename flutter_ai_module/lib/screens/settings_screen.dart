@@ -78,7 +78,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               controller: _urlController,
               decoration: const InputDecoration(
                 labelText: 'Gateway Base URL',
-                hintText: 'http://10.0.2.2:5000',
+                hintText: 'https://smartplot-ai-production.up.railway.app',
                 prefixIcon: Icon(Icons.dns_outlined, size: 20),
               ),
             ),

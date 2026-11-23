@@ -94,9 +94,11 @@ class PlanProvider extends ChangeNotifier {
     }
   }
 
-  /// Updates active Gateway Base URL
+  /// Updates active Gateway Base URL and persists to disk
   void updateBaseUrl(String newUrl) {
-    _apiService.baseUrl = newUrl.trim();
+    final cleanUrl = newUrl.trim();
+    _apiService.baseUrl = cleanUrl;
+    ApiConfig.saveBaseUrl(cleanUrl);
     checkHealth();
     notifyListeners();
   }

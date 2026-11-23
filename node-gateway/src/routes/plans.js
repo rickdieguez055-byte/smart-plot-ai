@@ -11,7 +11,7 @@ const router = express.Router();
 
 /**
  * POST /api/v1/plans/generate
- * Gateway proxy to Python/FastAPI AI Microservice
+ * Gateway proxy to Python/FastAPI AI Microservice (Synchronous)
  */
 router.post(
   '/generate',
@@ -28,6 +28,63 @@ router.post(
             'Content-Type': 'application/json',
             'X-Gateway-User-Id': req.user ? req.user.id : 'anonymous',
             'X-Gateway-User-Role': req.user ? req.user.role : 'Buyer/Client',
+            'X-Internal-Key': config.internalApiKey,
+          },
+        }
+      );
+
+      return res.status(response.status).json(response.data);
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+/**
+ * POST /api/v1/plans/generate-async
+ * Submits background layout generation job
+ */
+router.post(
+  '/generate-async',
+  authMiddleware,
+  validatePlanGenerateRequest,
+  async (req, res, next) => {
+    try {
+      const response = await axios.post(
+        `${config.aiServiceUrl}/api/v1/plans/generate-async`,
+        req.body,
+        {
+          timeout: 10000,
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Gateway-User-Id': req.user ? req.user.id : 'anonymous',
+            'X-Gateway-User-Role': req.user ? req.user.role : 'Buyer/Client',
+            'X-Internal-Key': config.internalApiKey,
+          },
+        }
+      );
+
+      return res.status(response.status).json(response.data);
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+/**
+ * GET /api/v1/plans/status/:jobId
+ * Polls background generation job status
+ */
+router.get(
+  '/status/:jobId',
+  authMiddleware,
+  async (req, res, next) => {
+    try {
+      const response = await axios.get(
+        `${config.aiServiceUrl}/api/v1/plans/status/${req.params.jobId}`,
+        {
+          timeout: 5000,
+          headers: {
             'X-Internal-Key': config.internalApiKey,
           },
         }

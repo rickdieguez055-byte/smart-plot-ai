@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: smartplot-ai-backend
+    env: docker
+    dockerfilePath: Dockerfile
+    plan: starter
+    region: oregon
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: AI_SERVICE_TIMEOUT_MS
+        value: 45000

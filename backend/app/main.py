@@ -1,6 +1,10 @@
 """FastAPI Application entrypoint for SmartPlot AI Microservice."""
 import logging
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from typing import Any, Dict
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -155,6 +159,77 @@ async def generate_plan(request: PlanGenerateRequest):
         f"beds={request.requirements.bedrooms if request.requirements else 2}"
     )
     return PlanGenerationService.generate_plan(request)
+
+
+# Thread-safe async job store
+_job_executor = ThreadPoolExecutor(max_workers=4)
+_jobs: Dict[str, Dict[str, Any]] = {}
+
+
+def _run_background_generation(job_id: str, request: PlanGenerateRequest):
+    """Executes layout generation in background thread."""
+    try:
+        logger.info(f"Background layout generation started for job: {job_id}")
+        t0 = time.time()
+        res = PlanGenerationService.generate_plan(request)
+        elapsed = round(time.time() - t0, 3)
+        logger.info(f"Background layout generation completed for job {job_id} in {elapsed}s")
+        _jobs[job_id]["status"] = "completed"
+        _jobs[job_id]["result"] = res.model_dump()
+        _jobs[job_id]["duration_seconds"] = elapsed
+    except Exception as exc:
+        logger.error(f"Background layout generation failed for job {job_id}: {exc}", exc_info=True)
+        _jobs[job_id]["status"] = "failed"
+        _jobs[job_id]["error"] = str(exc)
+
+
+@app.post(
+    "/api/v1/plans/generate-async",
+    status_code=status.HTTP_202_ACCEPTED,
+    tags=["Layout Generation"],
+    summary="Asynchronous Background Floor Plan Generation",
+)
+async def generate_plan_async(request: PlanGenerateRequest):
+    """
+    Submits a floor plan generation job for background processing.
+    Returns immediately with a job ID and status polling URL.
+    """
+    # Evict oldest jobs if memory store exceeds 100 entries
+    if len(_jobs) > 100:
+        oldest_key = min(_jobs.keys(), key=lambda k: _jobs[k].get("created_at", 0))
+        _jobs.pop(oldest_key, None)
+
+    job_id = f"job_{uuid.uuid4().hex[:12]}"
+    _jobs[job_id] = {
+        "job_id": job_id,
+        "status": "processing",
+        "created_at": time.time(),
+        "result": None,
+        "error": None,
+    }
+    _job_executor.submit(_run_background_generation, job_id, request)
+    return {
+        "status": "processing",
+        "job_id": job_id,
+        "poll_url": f"/api/v1/plans/status/{job_id}",
+        "message": "Floor plan generation initiated in background worker.",
+    }
+
+
+@app.get(
+    "/api/v1/plans/status/{job_id}",
+    tags=["Layout Generation"],
+    summary="Check Asynchronous Generation Job Status and Retrieve Result",
+)
+async def get_plan_generation_status(job_id: str):
+    """Polls the status of an asynchronous floor plan generation job."""
+    job = _jobs.get(job_id)
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Generation job '{job_id}' not found.",
+        )
+    return job
 
 
 @app.post(

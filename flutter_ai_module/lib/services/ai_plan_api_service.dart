@@ -31,7 +31,7 @@ class AiPlanApiService {
     try {
       final uri = Uri.parse('$baseUrl/health');
       final res = await http.get(uri).timeout(
-            const Duration(seconds: 4),
+            const Duration(seconds: 5),
           );
       return res.statusCode == 200;
     } catch (_) {
@@ -94,6 +94,10 @@ class AiPlanApiService {
 
       if (response.statusCode == 422) {
         errorMsg = 'Dimensional Infeasibility: $errorMsg';
+      } else if (response.statusCode == 503) {
+        errorMsg = 'Backend Service Starting Up: AI microservice is loading models. Please retry in a few seconds.';
+      } else if (response.statusCode >= 500) {
+        errorMsg = 'Server Error ($response.statusCode): Layout generation encountered an internal issue. Please retry.';
       }
 
       throw ApiException(
@@ -103,22 +107,36 @@ class AiPlanApiService {
         details: errorDetails,
       );
     } on SocketException {
-      throw ApiException(
-        'Cannot connect to SmartPlot Gateway at $baseUrl.\n'
-        '• If using Android Emulator, verify baseUrl is set to http://10.0.2.2:5000\n'
-        '• If using a physical device, verify computer and phone share the same Wi-Fi.\n'
-        '• Ensure Node.js Gateway & FastAPI backend are currently running.',
-        code: 'NETWORK_UNREACHABLE',
-      );
+      final isLocal = baseUrl.contains('127.0.0.1') ||
+          baseUrl.contains('localhost') ||
+          baseUrl.contains('10.0.2.2') ||
+          baseUrl.contains('192.168.');
+
+      if (isLocal) {
+        throw ApiException(
+          'Cannot connect to local development backend ($baseUrl).\n\n'
+          '• To generate floor plans without your laptop, open Settings and switch to the Cloud HTTPS backend.\n'
+          '• If developing locally, verify your laptop is running with USB cable or Wi-Fi connected.',
+          code: 'NETWORK_UNREACHABLE',
+        );
+      } else {
+        throw ApiException(
+          'Cannot connect to SmartPlot Cloud Backend ($baseUrl).\n\n'
+          '• Please check your mobile Wi-Fi or cellular data connection.\n'
+          '• Ensure the remote cloud backend service is running and accessible.',
+          code: 'NETWORK_UNREACHABLE',
+        );
+      }
     } on TimeoutException {
       throw ApiException(
-        'Request timed out after ${ApiConfig.requestTimeoutSeconds}s while calculating spatial layouts.\n'
-        'Please try again or simplify plot constraints.',
+        'Request timed out after ${ApiConfig.requestTimeoutSeconds}s while calculating spatial layouts.\n\n'
+        '• The spatial solver encountered complex room constraints or network latency.\n'
+        '• Please tap Retry to recalculate, or review plot setback requirements.',
         code: 'GATEWAY_TIMEOUT',
       );
     } on FormatException {
       throw ApiException(
-        'Invalid response received from Gateway.',
+        'Invalid response received from SmartPlot Gateway.',
         code: 'INVALID_JSON',
       );
     }
