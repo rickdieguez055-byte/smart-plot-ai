@@ -1,8 +1,7 @@
 library api_config;
 
-import 'dart:convert';
 import 'dart:io' show Platform, File, Directory;
-import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class ApiConfig {
   /// Generation request timeout in seconds (coordinated with backend)
@@ -60,9 +59,15 @@ class ApiConfig {
   static File _getConfigFile() {
     try {
       if (!kIsWeb && Platform.isAndroid) {
-        final dir = Directory('/data/user/0/com.smartplot.ai.smartplotAiModule/files');
-        if (dir.existsSync()) {
-          return File('${dir.path}/smartplot_server_url.txt');
+        final appDir = Directory('/data/user/0/com.smartplot.ai.smartplot_ai_app');
+        if (appDir.existsSync()) {
+          return File('${appDir.path}/files/smartplot_server_url.txt');
+        }
+      }
+      if (!kIsWeb && Platform.isIOS) {
+        final docsDir = Directory('${Directory.systemTemp.parent.path}/Documents');
+        if (docsDir.existsSync()) {
+          return File('${docsDir.path}/smartplot_server_url.txt');
         }
       }
       final temp = Directory.systemTemp.path;

@@ -194,22 +194,30 @@ class DimensionEstimator:
         required_with_circulation = total_min_area * 1.15
 
         actual_buildable_area = buildable_area_ft2 / (factor * factor)
+        # Account for multi-floor gross floor area capacity (reserving stair core shaft)
+        effective_buildable_area = (
+            actual_buildable_area * 1.85 if req.floors == 2 else actual_buildable_area
+        )
 
-        if required_with_circulation > actual_buildable_area:
-            deficit = required_with_circulation - actual_buildable_area
+        if required_with_circulation > effective_buildable_area:
+            deficit = required_with_circulation - effective_buildable_area
             raise SpatialInfeasibilityException(
                 message=(
                     f"Requested rooms require at least {required_with_circulation:.1f} {plot.unit.value}² "
-                    f"(including circulation), but buildable area is only {actual_buildable_area:.1f} {plot.unit.value}². "
+                    f"(including circulation), but buildable capacity is only {effective_buildable_area:.1f} {plot.unit.value}². "
                     f"Deficit: {deficit:.1f} {plot.unit.value}²."
                 ),
                 details={
                     "required_minimum_area": round(required_with_circulation, 1),
-                    "buildable_area": round(actual_buildable_area, 1),
+                    "buildable_area": round(effective_buildable_area, 1),
                     "deficit": round(deficit, 1),
                     "room_count": len(rooms),
                     "unit": plot.unit.value,
-                    "suggestion": "Reduce the number of bedrooms/bathrooms or consider adding a second floor.",
+                    "suggestion": (
+                        "Reduce the number of bedrooms/bathrooms."
+                        if req.floors == 2
+                        else "Reduce the number of bedrooms/bathrooms or consider adding a second floor."
+                    ),
                 },
             )
 

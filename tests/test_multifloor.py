@@ -329,3 +329,42 @@ class TestMultiFloorEngine:
                 first_floor=SingleFloorRequirement(bedrooms=4, bathrooms=3),
             )
         assert "exceeds maximum residential limit of 6" in str(exc_info.value)
+
+    def test_multifloor_without_parking_no_unbound_error(self, standard_5marla_plot):
+        """Regression test: 2-floor layout without parking must render staircase indicators cleanly."""
+        req = PlanGenerateRequest(
+            plot=standard_5marla_plot,
+            requirements=LayoutRequirements(
+                bedrooms=3,
+                bathrooms=3,
+                floors=2,
+                parking=False,
+            ),
+        )
+        response = PlanGenerationService.generate_plan(req)
+        assert response.status == "success"
+        assert response.floors_count == 2
+        for alt in response.alternatives:
+            assert alt.svg_ground_floor is not None and "UP ↑" in alt.svg_ground_floor
+            assert alt.svg_first_floor is not None and "DN ↓" in alt.svg_first_floor
+
+    def test_multifloor_compact_plot_uses_two_floor_capacity(self):
+        """Regression test: 2-floor room capacity checks account for both stories."""
+        compact_plot = PlotInput(
+            plot_length=35.0,
+            plot_width=20.0,
+            front_width=20.0,
+            entrance_orientation="South",
+        )
+        req = PlanGenerateRequest(
+            plot=compact_plot,
+            requirements=LayoutRequirements(
+                bedrooms=5,
+                bathrooms=5,
+                floors=2,
+                parking=True,
+            ),
+        )
+        response = PlanGenerationService.generate_plan(req)
+        assert response.status == "success"
+        assert response.floors_count == 2

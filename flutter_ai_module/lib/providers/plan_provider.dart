@@ -414,6 +414,18 @@ class PlanProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Resolves circulation paths for [floor], falling back when single-floor plans omit floorLayouts.
+  List<Map<String, dynamic>> _circulationPathsForFloor(int floor) {
+    final plan = _activeEditingAlternative!;
+    final matching = plan.floorLayouts.where((fl) => fl.floor == floor).toList();
+    final paths = matching.isNotEmpty
+        ? matching.first.circulationPaths
+        : (plan.floorLayouts.isNotEmpty
+            ? plan.floorLayouts.first.circulationPaths
+            : plan.circulationPaths);
+    return paths.map((cp) => cp.toJson()).toList();
+  }
+
   /// Triggers live backend validation without committing changes
   Future<PlanEditValidationResultModel> validateCurrentEdit({required int floor}) async {
     if (_activeEditingAlternative == null) {
@@ -434,8 +446,6 @@ class PlanProvider extends ChangeNotifier {
       final otherFloorRooms = isMultiFloor
           ? _activeEditingAlternative!.rooms.where((r) => r.floor != floor).toList()
           : null;
-      final currentLayout = _activeEditingAlternative!.floorLayouts
-          .firstWhere((fl) => fl.floor == floor, orElse: () => _activeEditingAlternative!.floorLayouts.first);
 
       final result = await _apiService.validatePlanEdit(
         plot: _input,
@@ -443,7 +453,7 @@ class PlanProvider extends ChangeNotifier {
         floorsCount: _activeEditingAlternative!.floorsCount,
         rooms: currentFloorRooms,
         otherFloorRooms: otherFloorRooms,
-        circulationPaths: currentLayout.circulationPaths.map((cp) => cp.toJson()).toList(),
+        circulationPaths: _circulationPathsForFloor(floor),
         alternativeType: _activeEditingAlternative!.layoutType,
         originalPlanId: _latestResult?.planId,
       );
@@ -480,8 +490,6 @@ class PlanProvider extends ChangeNotifier {
       final otherFloorRooms = isMultiFloor
           ? _activeEditingAlternative!.rooms.where((r) => r.floor != floor).toList()
           : null;
-      final currentLayout = _activeEditingAlternative!.floorLayouts
-          .firstWhere((fl) => fl.floor == floor, orElse: () => _activeEditingAlternative!.floorLayouts.first);
 
       final result = await _apiService.applyPlanEdit(
         plot: _input,
@@ -489,7 +497,7 @@ class PlanProvider extends ChangeNotifier {
         floorsCount: _activeEditingAlternative!.floorsCount,
         rooms: currentFloorRooms,
         otherFloorRooms: otherFloorRooms,
-        circulationPaths: currentLayout.circulationPaths.map((cp) => cp.toJson()).toList(),
+        circulationPaths: _circulationPathsForFloor(floor),
         alternativeType: _activeEditingAlternative!.layoutType,
         originalPlanId: _latestResult?.planId,
       );

@@ -163,6 +163,8 @@ class SVGFloorPlanRenderer:
             ry = plot_origin_y + (render_plot_length - ((room.y + room.length) * scale))
             rw = room.width * scale
             rh = room.length * scale
+            center_x = rx + (rw / 2.0)
+            center_y = ry + (rh / 2.0)
 
             color_theme = cls.CATEGORY_COLORS.get(room.category, cls.CATEGORY_COLORS["circulation"])
 
@@ -201,9 +203,6 @@ class SVGFloorPlanRenderer:
                 )
 
             # Room Labels & Dimensions inside room
-            center_x = rx + (rw / 2.0)
-            center_y = ry + (rh / 2.0)
-
             clean_name = html.escape(room.name)
             svg_parts.append(
                 f'<text x="{center_x:.1f}" y="{center_y - 4 if room.category == "staircase" else center_y - 10:.1f}" font-size="11" font-weight="700" fill="{color_theme["text"]}" text-anchor="middle">{clean_name}</text>'

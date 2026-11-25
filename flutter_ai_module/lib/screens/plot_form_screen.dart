@@ -81,7 +81,7 @@ class _PlotFormScreenState extends State<PlotFormScreen> {
       final width = double.parse(_widthController.text);
       final front = double.parse(_frontController.text);
 
-      SetbacksModel? setbacks;
+      SetbacksModel setbacks = const SetbacksModel();
       if (_showSetbacks) {
         setbacks = SetbacksModel(
           front: double.tryParse(_frontSetbackController.text) ?? 0.0,
