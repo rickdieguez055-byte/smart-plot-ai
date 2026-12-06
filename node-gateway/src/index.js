@@ -9,8 +9,10 @@ const config = require('./config');
 const healthRoutes = require('./routes/health');
 const plansRoutes = require('./routes/plans');
 const errorHandler = require('./middleware/errorHandler');
+const createRateLimiter = require('./middleware/rateLimiter');
 
 const app = express();
+app.set('trust proxy', 1);
 
 // Security and utility middleware
 app.use(helmet());
@@ -18,9 +20,15 @@ app.use(cors({ origin: config.corsOrigin }));
 app.use(morgan(config.nodeEnv === 'development' ? 'dev' : 'combined'));
 app.use(express.json({ limit: '10mb' }));
 
+// Public API rate limiting (protects CP-SAT/ML compute endpoints against abuse)
+const plansRateLimiter = createRateLimiter({
+  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS, 10) || 60000,
+  maxRequests: parseInt(process.env.RATE_LIMIT_MAX, 10) || 60,
+});
+
 // Route Mounts
 app.use('/', healthRoutes);
-app.use('/api/v1/plans', plansRoutes);
+app.use('/api/v1/plans', plansRateLimiter, plansRoutes);
 
 // Catch-all 404
 app.use((req, res) => {

@@ -68,7 +68,7 @@ app.add_middleware(
 async def spatial_infeasibility_handler(request: Request, exc: SpatialInfeasibilityException):
     logger.warning(f"Spatial Infeasibility: {exc.message} | Details: {exc.details}")
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", 422),
         content=ErrorResponse(
             status="error",
             code=exc.code,
@@ -100,7 +100,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         errors.append({"field": field, "message": err.get("msg")})
     logger.warning(f"Validation error on {request.url.path}: {errors}")
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", 422),
         content=ErrorResponse(
             status="error",
             code="REQUEST_VALIDATION_ERROR",

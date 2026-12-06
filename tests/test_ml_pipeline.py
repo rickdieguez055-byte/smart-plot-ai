@@ -114,6 +114,62 @@ def test_predictor_fallback_behavior():
         assert isinstance(rel["recommended_door"], bool)
 
 
+def test_heuristic_fallback_door_and_adj_probability_mapping():
+    """Regression test ensuring _heuristic_fallback does not swap door_prob and adj_prob."""
+    predictor = RoomRelationshipPredictor(artifacts_dir="non_existent_dir")
+    assert predictor.is_loaded is False
+
+    plot = PlotInput(
+        plot_width=25.0,
+        plot_length=45.0,
+        front_width=25.0,
+        entrance_orientation=OrientationEnum.NORTH,
+    )
+    req = LayoutRequirements(bedrooms=2, bathrooms=2, kitchen=True, living_room=True, parking=True, floors=1)
+    rooms, _ = DimensionEstimator.estimate_rooms(plot, req)
+    by_cat = {}
+    for r in rooms:
+        by_cat.setdefault(r.category, []).append(r)
+
+    preds = predictor.predict_pair_relationship(plot, rooms)
+
+    def get_rel(id1: str, id2: str):
+        return preds.get((id1, id2)) or preds.get((id2, id1))
+
+    bed1, bed2 = by_cat["bedroom"][0].id, by_cat["bedroom"][1].id
+    bath1 = by_cat["bathroom"][0].id
+    kit1 = by_cat["kitchen"][0].id
+    liv1 = by_cat["living"][0].id
+
+    # Bedroom + Bathroom: adj_p=0.85, door_p=0.75 (never swapped)
+    bb = get_rel(bed1, bath1)
+    assert bb["adj_prob"] == 0.85
+    assert bb["door_prob"] == 0.75
+    assert bb["recommended_adjacent"] is True
+    assert bb["recommended_door"] is True
+
+    # Bedroom + Bedroom: adj_p=0.45, door_p=0.10 (share walls occasionally, rarely doors)
+    b2 = get_rel(bed1, bed2)
+    assert b2["adj_prob"] == 0.45
+    assert b2["door_prob"] == 0.10
+    assert b2["recommended_adjacent"] is False
+    assert b2["recommended_door"] is False
+
+    # Kitchen + Bathroom: adj_p=0.30, door_p=0.05 (hygienic separation)
+    kb = get_rel(bath1, kit1)
+    assert kb["adj_prob"] == 0.30
+    assert kb["door_prob"] == 0.05
+    assert kb["recommended_adjacent"] is False
+    assert kb["recommended_door"] is False
+
+    # Living + Kitchen: adj_p=0.80, door_p=0.65
+    lk = get_rel(kit1, liv1)
+    assert lk["adj_prob"] == 0.80
+    assert lk["door_prob"] == 0.65
+    assert lk["recommended_adjacent"] is True
+    assert lk["recommended_door"] is True
+
+
 def test_hybrid_solver_end_to_end():
     plot = PlotInput(
         plot_width=25.0,

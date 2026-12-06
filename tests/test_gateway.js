@@ -279,6 +279,29 @@ async function runTests() {
     assert.strictEqual(applyEditRes.data.error_code, 'ROOM_OVERLAP');
     console.log('✓ Apply Plan Edit collision rejection test passed.');
 
+    // Test 10: Public API Rate Limiter Middleware Enforcement
+    console.log('Test 10: Rate limiter middleware (429 enforcement)');
+    const createRateLimiter = require('../node-gateway/src/middleware/rateLimiter');
+    const limiter = createRateLimiter({ windowMs: 60000, maxRequests: 2 });
+    const mockReq = { headers: { 'x-forwarded-for': '203.0.113.10' }, ip: '203.0.113.10' };
+    let nextCount = 0;
+    let lastStatus = null;
+    let lastBody = null;
+    const mockRes = {
+      headers: {},
+      setHeader(k, v) { this.headers[k] = v; },
+      status(code) { lastStatus = code; return this; },
+      json(body) { lastBody = body; return this; },
+    };
+    limiter(mockReq, mockRes, () => { nextCount++; });
+    limiter(mockReq, mockRes, () => { nextCount++; });
+    limiter(mockReq, mockRes, () => { nextCount++; });
+    assert.strictEqual(nextCount, 2);
+    assert.strictEqual(lastStatus, 429);
+    assert.strictEqual(lastBody.code, 'RATE_LIMIT_EXCEEDED');
+    assert.ok(mockRes.headers['Retry-After']);
+    console.log('✓ Rate limiter middleware test passed (429 enforced after limit).');
+
     console.log('\nAll Gateway unit tests passed successfully!');
   } finally {
     server.close();

@@ -206,8 +206,8 @@ class RoomRelationshipPredictor:
                     adj_p, door_p = 0.35, 0.20
 
                 results[key] = {
-                    "door_prob": adj_p,
-                    "adj_prob": door_p,
+                    "door_prob": door_p,
+                    "adj_prob": adj_p,
                     "recommended_adjacent": adj_p >= 0.50,
                     "recommended_door": door_p >= 0.40,
                 }
