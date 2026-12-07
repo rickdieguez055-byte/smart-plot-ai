@@ -1,15 +1,25 @@
 services:
   - type: web
     name: smartplot-ai-backend
-    env: docker
-    dockerfilePath: Dockerfile
-    plan: starter
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
     region: oregon
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
-      - key: PORT
-        value: 5000
       - key: AI_SERVICE_TIMEOUT_MS
-        value: 45000
+        value: "60000"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
+      - key: NUMEXPR_NUM_THREADS
+        value: "1"
+      - key: MALLOC_ARENA_MAX
+        value: "2"
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=96

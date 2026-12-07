@@ -1,4 +1,5 @@
 """Model inference service with fallback safety for room relationship predictions."""
+import gc
 import json
 import logging
 import os
@@ -40,6 +41,14 @@ class RoomRelationshipPredictor:
             cls._instance = RoomRelationshipPredictor()
         return cls._instance
 
+    @staticmethod
+    def _load_joblib_mmap(path: str):
+        """Loads a joblib artifact using read-only memory mapping to minimize container RAM."""
+        try:
+            return joblib.load(path, mmap_mode="r")
+        except Exception:
+            return joblib.load(path)
+
     def _load_artifacts(self) -> None:
         # Check for V2 artifacts first
         prep_v2 = os.path.join(self.artifacts_dir, "preprocessor_v2.joblib")
@@ -50,8 +59,12 @@ class RoomRelationshipPredictor:
         if os.path.exists(prep_v2) and os.path.exists(door_v2) and os.path.exists(adj_v2):
             try:
                 self.preprocessor = joblib.load(prep_v2)
-                self.rf_door = joblib.load(door_v2)
-                self.rf_adj = joblib.load(adj_v2)
+                self.rf_door = self._load_joblib_mmap(door_v2)
+                self.rf_door.n_jobs = 1
+                gc.collect()
+                self.rf_adj = self._load_joblib_mmap(adj_v2)
+                self.rf_adj.n_jobs = 1
+                gc.collect()
                 if os.path.exists(thresh_v2):
                     with open(thresh_v2, "r", encoding="utf-8") as f:
                         t_data = json.load(f)
@@ -72,8 +85,12 @@ class RoomRelationshipPredictor:
         if os.path.exists(prep_v1) and os.path.exists(door_v1) and os.path.exists(adj_v1):
             try:
                 self.preprocessor = joblib.load(prep_v1)
-                self.rf_door = joblib.load(door_v1)
-                self.rf_adj = joblib.load(adj_v1)
+                self.rf_door = self._load_joblib_mmap(door_v1)
+                self.rf_door.n_jobs = 1
+                gc.collect()
+                self.rf_adj = self._load_joblib_mmap(adj_v1)
+                self.rf_adj.n_jobs = 1
+                gc.collect()
                 self.door_threshold = 0.40
                 self.adj_threshold = 0.50
                 self.is_loaded = True

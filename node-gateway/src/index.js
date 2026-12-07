@@ -15,7 +15,7 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Security and utility middleware
-app.use(helmet());
+app.use(helmet({ crossOriginResourcePolicy: false }));
 app.use(cors({ origin: config.corsOrigin }));
 app.use(morgan(config.nodeEnv === 'development' ? 'dev' : 'combined'));
 app.use(express.json({ limit: '10mb' }));
@@ -43,10 +43,12 @@ app.use((req, res) => {
 app.use(errorHandler);
 
 if (require.main === module) {
-  app.listen(config.port, () => {
-    console.log(`[SmartPlot Gateway] Server running on port ${config.port} (${config.nodeEnv})`);
+  const server = app.listen(config.port, config.host, () => {
+    console.log(`[SmartPlot Gateway] Server running on http://${config.host}:${config.port} (${config.nodeEnv})`);
     console.log(`[SmartPlot Gateway] Upstream AI Microservice: ${config.aiServiceUrl}`);
   });
+  server.keepAliveTimeout = 65000;
+  server.headersTimeout = 66000;
 }
 
 module.exports = app;

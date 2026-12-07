@@ -7,6 +7,23 @@ const config = require('../config');
 
 const router = express.Router();
 
+router.get('/', (req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'SmartPlot AI Gateway',
+    version: '1.0.0',
+    health: '/health',
+    endpoints: [
+      '/health',
+      '/api/v1/plans/generate',
+      '/api/v1/plans/generate-async',
+      '/api/v1/plans/status/:jobId',
+      '/api/v1/plans/validate-edit',
+      '/api/v1/plans/apply-edit',
+    ],
+  });
+});
+
 router.get('/health', async (req, res) => {
   let aiServiceStatus = 'unknown';
   let aiServiceLatencyMs = null;
@@ -24,6 +41,7 @@ router.get('/health', async (req, res) => {
 
   res.json({
     status: 'ok',
+    ready: aiServiceStatus === 'healthy',
     gateway: {
       name: 'smartplot-gateway',
       version: '1.0.0',
