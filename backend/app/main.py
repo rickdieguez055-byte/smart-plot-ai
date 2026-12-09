@@ -49,8 +49,8 @@ app = FastAPI(
     ),
     version="1.0.0",
     lifespan=lifespan,
-    docs_url="/docs",
-    redoc_url="/redoc",
+    docs_url=None if settings.APP_ENV == "production" else "/docs",
+    redoc_url=None if settings.APP_ENV == "production" else "/redoc",
 )
 
 # CORS Configuration
@@ -128,11 +128,14 @@ async def general_exception_handler(request: Request, exc: Exception):
 @app.get("/health", tags=["System"])
 async def health_check():
     """Service health and diagnostic status."""
+    predictor = RoomRelationshipPredictor.get_instance()
     return {
         "status": "ok",
         "service": settings.APP_NAME,
         "version": "1.0.0",
         "environment": settings.APP_ENV,
+        "ml_loaded": predictor.is_loaded,
+        "ml_version": predictor.model_version,
     }
 
 
@@ -143,7 +146,7 @@ async def health_check():
     tags=["Layout Generation"],
     summary="Generate 2D Floor Plan from Plot Dimensions and Requirements",
 )
-async def generate_plan(request: PlanGenerateRequest):
+def generate_plan(request: PlanGenerateRequest):
     """
     Core AI Plot Analysis & Layout Generation endpoint (SP-AI-01 through SP-AI-10).
     - Accepts plot dimensions (length, width, front width, entrance orientation).
@@ -239,7 +242,7 @@ async def get_plan_generation_status(job_id: str):
     tags=["Interactive Plan Editing"],
     summary="Validate User-Modified Room Geometry in Real-Time",
 )
-async def validate_plan_edit(request: PlanEditValidationRequest):
+def validate_plan_edit(request: PlanEditValidationRequest):
     """
     Validates user-modified room geometry against boundary containment,
     no-overlap, minimum dimensions, staircase alignment, and circulation reachability.
@@ -258,7 +261,7 @@ async def validate_plan_edit(request: PlanEditValidationRequest):
     tags=["Interactive Plan Editing"],
     summary="Apply Validated Plan Edit and Regenerate Layout Elements",
 )
-async def apply_plan_edit(request: PlanEditValidationRequest):
+def apply_plan_edit(request: PlanEditValidationRequest):
     """
     Validates and applies user edits, recalculating doors, windows, walls,
     and dynamically regenerating the 2D SVG floor plan drawing.

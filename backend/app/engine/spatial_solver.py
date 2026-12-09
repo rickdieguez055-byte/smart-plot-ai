@@ -1,6 +1,7 @@
 """Phase 2 Spatial Layout Solver with Dual-Plan Generation and CP-SAT Optimization."""
 import logging
 import math
+import os
 from typing import Dict, List, Optional, Tuple
 from ortools.sat.python import cp_model
 
@@ -1019,7 +1020,7 @@ class SpatialLayoutSolver:
 
         solver = cp_model.CpSolver()
         solver.parameters.max_time_in_seconds = timeout
-        solver.parameters.num_workers = 2
+        solver.parameters.num_workers = max(1, int(os.environ.get("SOLVER_NUM_WORKERS", "2")))
         solver.parameters.random_seed = 42
 
         status = solver.Solve(model)

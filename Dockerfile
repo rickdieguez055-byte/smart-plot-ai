@@ -7,6 +7,7 @@ FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    APP_ENV=production \
     NODE_ENV=production \
     PORT=7860 \
     HOST=0.0.0.0 \
@@ -17,6 +18,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     OMP_NUM_THREADS=1 \
     MKL_NUM_THREADS=1 \
     NUMEXPR_NUM_THREADS=1 \
+    SOLVER_NUM_WORKERS=1 \
     MALLOC_ARENA_MAX=2 \
     NODE_OPTIONS=--max-old-space-size=96
 

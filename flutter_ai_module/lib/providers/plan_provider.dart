@@ -45,8 +45,9 @@ class PlanProvider extends ChangeNotifier {
   bool _isValidatingEdit = false;
   PlanEditValidationResultModel? _lastValidationResult;
 
-  PlanProvider({String? initialBaseUrl})
-      : _apiService = AiPlanApiService(initialBaseUrl: initialBaseUrl ?? ApiConfig.defaultBaseUrl) {
+  PlanProvider({String? initialBaseUrl, AiPlanApiService? apiService})
+      : _apiService = apiService ??
+            AiPlanApiService(initialBaseUrl: initialBaseUrl ?? ApiConfig.defaultBaseUrl) {
     checkHealth();
   }
 
@@ -157,8 +158,10 @@ class PlanProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Triggers AI Floor Plan Generation
+  /// Triggers AI Floor Plan Generation (guards against duplicate in-flight taps)
   Future<bool> generateFloorPlan() async {
+    if (_isLoading) return false;
+
     _errorMessage = null;
     _isLoading = true;
     _loadingStep = 'Validating dimensional feasibility...';
@@ -166,14 +169,16 @@ class PlanProvider extends ChangeNotifier {
 
     try {
       await Future.delayed(const Duration(milliseconds: 300));
-      _loadingStep = 'Running Google OR-Tools CP-SAT spatial solver...';
+      _loadingStep = 'Connecting to AI backend & running CP-SAT spatial solver...';
       notifyListeners();
 
-      await Future.delayed(const Duration(milliseconds: 300));
-      _loadingStep = 'Synthesizing Plan A (Open Living) & Plan B (Privacy Focused)...';
-      notifyListeners();
-
-      final result = await _apiService.generatePlan(_input);
+      final result = await _apiService.generatePlan(
+        _input,
+        onStatus: (status) {
+          _loadingStep = status;
+          notifyListeners();
+        },
+      );
 
       _loadingStep = 'Rendering architectural vector SVGs...';
       notifyListeners();

@@ -4,11 +4,34 @@ import 'dart:io' show Platform, File, Directory;
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 class ApiConfig {
-  /// Generation request timeout in seconds (coordinated with backend)
-  static const int requestTimeoutSeconds = 45;
+  /// Generation request timeout in seconds (coordinated with cloud cold-starts & backend)
+  static const int requestTimeoutSeconds = 75;
+
+  /// Health check timeout in seconds (allows TLS handshake + waking check)
+  static const int healthCheckTimeoutSeconds = 15;
+
+  /// Interactive edit timeouts (coordinated with Node.js Gateway 60s limit)
+  static const int editValidationTimeoutSeconds = 25;
+  static const int editApplyTimeoutSeconds = 30;
+
+  /// Bounded cold-start retry policy for sleeping cloud containers (max 3 total attempts)
+  static const int maxColdStartRetries = 2;
+  static const int retryDelaySeconds = 8;
 
   /// Default local gateway port
   static const int defaultPort = 5000;
+
+  /// Obsolete placeholder/paused URLs that must never trap saved user settings
+  static const Set<String> obsoleteCloudUrls = {
+    'https://smartplot-ai-production.up.railway.app',
+    'https://api.smartplot.ai',
+    'https://mueed112-smartplot-ai.hf.space',
+  };
+
+  static bool isObsoleteUrl(String url) {
+    final normalized = url.trim().replaceAll(RegExp(r'/+$'), '').toLowerCase();
+    return obsoleteCloudUrls.contains(normalized);
+  }
 
   /// Default Production Cloud HTTPS Gateway URL.
   /// Can be overridden at compile time via:
@@ -22,11 +45,7 @@ class ApiConfig {
   static const List<Map<String, String>> presets = [
     {
       'label': 'Production Cloud HTTPS (Remote)',
-      'url': 'https://smartplot-ai-production.up.railway.app',
-    },
-    {
-      'label': 'Cloud HTTPS Gateway (https://api.smartplot.ai)',
-      'url': 'https://api.smartplot.ai',
+      'url': productionBaseUrl,
     },
     {
       'label': 'Local Wi-Fi Host (192.168.18.11:5000)',
@@ -77,18 +96,31 @@ class ApiConfig {
     }
   }
 
-  /// Retrieves user-saved custom base URL from disk
+  /// Retrieves user-saved custom base URL from disk (discarding obsolete dead defaults)
   static String? getSavedBaseUrl() {
     try {
       final file = _getConfigFile();
       if (file.existsSync()) {
         final text = file.readAsStringSync().trim();
+        if (isObsoleteUrl(text)) {
+          return null;
+        }
         if (text.startsWith('http://') || text.startsWith('https://')) {
           return text;
         }
       }
     } catch (_) {}
     return null;
+  }
+
+  /// Clears any previously saved custom backend URL from disk
+  static void clearSavedBaseUrl() {
+    try {
+      final file = _getConfigFile();
+      if (file.existsSync()) {
+        file.deleteSync();
+      }
+    } catch (_) {}
   }
 
   /// Persists user-configured base URL to disk across app restarts

@@ -46,7 +46,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _isTesting = false;
       _testStatus = provider.isGatewayHealthy
           ? 'Gateway is reachable & healthy!'
-          : 'Gateway connection failed. Please verify that Node.js Gateway & FastAPI backend are running.';
+          : 'Gateway connection failed. If using a free cloud backend, it may be waking from sleep—wait 15s and retry, or check Settings.';
     });
   }
 
@@ -78,7 +78,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               controller: _urlController,
               decoration: const InputDecoration(
                 labelText: 'Gateway Base URL',
-                hintText: 'https://smartplot-ai-production.up.railway.app',
+                hintText: ApiConfig.productionBaseUrl,
                 prefixIcon: Icon(Icons.dns_outlined, size: 20),
               ),
             ),
@@ -147,7 +147,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                     )
                   : const Icon(Icons.network_check, size: 18),
-              label: Text(_isTesting ? 'Testing Connectivity...' : 'Save & Test Connection'),
+              label: Text(_isTesting ? 'Testing Connectivity (waking server if idle)...' : 'Save & Test Connection'),
               onPressed: _isTesting ? null : _testConnection,
             ),
 
