@@ -106,7 +106,8 @@ void main() {
       expect(ApiConfig.isObsoleteUrl('https://smartplot-ai-production.up.railway.app/'), isTrue);
       expect(ApiConfig.isObsoleteUrl('https://api.smartplot.ai'), isTrue);
       expect(ApiConfig.isObsoleteUrl('https://mueed112-smartplot-ai.hf.space'), isTrue);
-      expect(ApiConfig.isObsoleteUrl('https://smartplot-ai.zeabur.app'), isFalse);
+      expect(ApiConfig.productionBaseUrl, 'https://smart-plot-ai-production.up.railway.app');
+      expect(ApiConfig.isObsoleteUrl(ApiConfig.productionBaseUrl), isFalse);
       expect(ApiConfig.presets.any((p) => p['label'] == 'Android Emulator (10.0.2.2:5000)'), isTrue);
     });
 

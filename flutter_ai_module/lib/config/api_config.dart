@@ -30,6 +30,8 @@ class ApiConfig {
 
   static bool isObsoleteUrl(String url) {
     final normalized = url.trim().replaceAll(RegExp(r'/+$'), '').toLowerCase();
+    final activeProd = productionBaseUrl.trim().replaceAll(RegExp(r'/+$'), '').toLowerCase();
+    if (normalized == activeProd) return false;
     return obsoleteCloudUrls.contains(normalized);
   }
 
@@ -38,13 +40,13 @@ class ApiConfig {
   /// flutter build apk --dart-define=BACKEND_URL=https://your-server-domain.com
   static const String productionBaseUrl = String.fromEnvironment(
     'BACKEND_URL',
-    defaultValue: 'https://smartplot-ai-production.up.railway.app',
+    defaultValue: 'https://smart-plot-ai-production.up.railway.app',
   );
 
   /// Preset environment URLs for quick switching and fallback in UI
   static const List<Map<String, String>> presets = [
     {
-      'label': 'Production Cloud HTTPS (Remote)',
+      'label': 'Production Cloud HTTPS (Railway)',
       'url': productionBaseUrl,
     },
     {
