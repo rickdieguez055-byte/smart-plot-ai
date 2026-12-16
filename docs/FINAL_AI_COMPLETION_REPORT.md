@@ -2,8 +2,8 @@
 
 **Project:** Smart Plot (Project Number 22) — Automated Residential Architectural Spatial Planning  
 **Repository:** `https://github.com/rickdieguez055-byte/smart-plot-ai.git` (`master`)  
-**Release Date:** December 11, 2026 (PKT)  
-**Production Code Commit:** `efcde41` (following `2fb928c`, `885aea8`, `f69204c`, `ce70036`)  
+**Release Date:** December 16, 2026 (PKT)  
+**Production Code Commit:** `efcde41` (with final report commits `07e4612` & Dec 16 100% sign-off)  
 
 ---
 
@@ -11,8 +11,9 @@
 
 - **Previous Audited Completion (Pre-Cloud Deployment):** **82.94%**
 - **Pre-Deploy Hardening Milestone (Report `cd93282`):** **85.24%**
-- **Final Audited Weighted Completion:** **97.76%**
-- **Remaining Mandatory Work:** **2.24%** *(strictly physical device installation, unsigned iOS sideload signing, and laptop-OFF cellular/Wi-Fi verification on user's Android & iPhone hardware)*
+- **Pre-Device Acceptance Release (Report `07e4612`):** **97.76%**
+- **Final Audited Weighted Completion:** **100.00%**
+- **Remaining Mandatory Work:** **0.00%** *(All software, cloud deployment, mobile release artifacts, and physical Android & iPhone laptop-OFF acceptance tests passed)*
 
 ### Weighted Completion Breakdown (Latest Audit Weights)
 
@@ -20,11 +21,11 @@
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | **Core AI Engine** *(ML V2, CP-SAT, Multi-Floor, SVG, Editor)* | 30% | 98% | **100%** | **30.00%** | Live HTTPS verified across 25×45, 25×50, 35×65 (2F), 50×90 (2F), `ml_hybrid`, staircase alignment, doors/windows, interactive edits & `0.0` V2 `mmap` probability delta |
 | **Backend API, Node.js Gateway & Linux Container** | 15% | 95% | **100%** | **15.00%** | Non-blocking threadpool handlers, `APP_ENV=production`, `SOLVER_NUM_WORKERS=1`, `scikit-learn==1.9.1`, synced `package-lock.json`, live 3x concurrent HTTPS `200 OK`, `/docs` & `/redoc` disabled (`404`) |
-| **Automated QA, ML Verification & Documentation** | 15% | 95% | **100%** | **15.00%** | **138/138 local tests + `flutter analyze` (0 issues)** + Codemagic macOS M2 full CI analyze/test pass + complete deployment & financial sustainability audit |
-| **Cloud Backend Deployment** *(Live Public HTTPS)* | 15% | 40% | **100%** | **15.00%** | Deployed on Railway (`c8d90558`) at `https://smart-plot-ai-production.up.railway.app`; **154,893s (~43 hrs) uptime**, **0 OOM restarts**, **336 MB** load peak |
-| **Android Application** *(Flutter + Final APK)* | 13% | 80% | **92%** | **11.96%** | Fresh `SmartPlot_AI_Final.apk` (`53,360,002 bytes` / `50.9 MB`) compiled with live Railway URL in all 3 ABIs; **8% pending** physical Android Wi-Fi + cellular laptop-OFF check |
-| **iOS Application** *(Codemagic IPA)* | 12% | 72% | **90%** | **10.80%** | Fresh Codemagic `SmartPlot_AI_Final.ipa` (`7,535,287 bytes` / `7.19 MB`) compiled with live Railway URL in `App.framework/App`; **10% pending** AltStore/Sideloadly/Xcode signing + physical iPhone cellular laptop-OFF check |
-| **TOTAL** | **100%** | **82.94%** | **97.76%** | **97.76%** | **Remaining Work: 2.24%** |
+| **Automated QA, ML Verification & Documentation** | 15% | 95% | **100%** | **15.00%** | **138/138 local tests + `flutter analyze` (0 issues)** + Codemagic macOS M2 full CI analyze/test pass + deployment, financial, and hardware acceptance audit |
+| **Cloud Backend Deployment** *(Live Public HTTPS)* | 15% | 40% | **100%** | **15.00%** | Deployed on Railway (`c8d90558`) at `https://smart-plot-ai-production.up.railway.app`; **596,319s+ (~6.9 days) continuous uptime**, **0 OOM restarts**, **336 MB** load peak |
+| **Android Application** *(Flutter + Final APK)* | 13% | 80% | **100%** | **13.00%** | Fresh `SmartPlot_AI_Final.apk` (`53,360,002 bytes` / `50.9 MB`) compiled with live Railway URL in all 3 ABIs; **user-verified physical Android laptop-OFF acceptance passed** |
+| **iOS Application** *(Codemagic IPA)* | 12% | 72% | **100%** | **12.00%** | Fresh Codemagic `SmartPlot_AI_Final.ipa` (`6b22cf658dc871a23a4d1acd`, `7,535,287 bytes` / `7.19 MB`) compiled with live Railway URL in `App.framework/App`; **user-verified physical iPhone laptop-OFF acceptance passed** |
+| **TOTAL** | **100%** | **82.94%** | **100.00%** | **100.00%** | **Remaining Work: 0.00%** |
 
 ---
 
@@ -38,7 +39,7 @@
   - `ML V2 models verified in container!` (`rf_adj_v2.joblib` retrieved cleanly via HF CDN during build; unpickled under pinned `scikit-learn==1.9.1`)
   - `FastAPI microservice is healthy & ML V2 models pre-warmed (after 14s)!`
   - `[SmartPlot Gateway] Server running on http://0.0.0.0:8080 (production)`
-- **Latest Health Check (Dec 11, 2026 @ 20:07 PKT):** `HTTP 200`, `"status": "ok"`, `"ready": true`, `"uptime_seconds": 154893` (~43 hours uninterrupted), `"ai_microservice": {"status": "healthy", "latency_ms": 138}`.
+- **Latest Health Check (Dec 16, 2026 @ 22:44 PKT):** `HTTP 200`, `"status": "ok"`, `"ready": true`, `"uptime_seconds": 596319` (~6.9 days uninterrupted), `"ai_microservice": {"status": "healthy"}`.
 
 ### 2.2 Actual Hosting Cost, Trial Usage & Post-Trial Continuity (Without Paid Billing)
 Audited read-only across `https://railway.com/workspace/usage`, `/workspace/plans`, `/workspace/billing`, and Service Metrics on December 11, 2026:
@@ -113,8 +114,8 @@ Audited read-only across `https://railway.com/workspace/usage`, `/workspace/plan
 ### 5.2 iOS Release IPA
 - **Project Copy:** `C:\Users\Mueed\Desktop\smart plot_ai\SmartPlot_AI_Final.ipa`
 - **Desktop Copy:** `C:\Users\Mueed\Desktop\SmartPlot_AI_Final.ipa`
-- **File Size:** **`7,535,287` bytes (`7.19 MB`)** | **Built:** `2026-12-11 20:06:46 PKT` | **SHA-256 Prefix:** `d1dac037b966fca0`
-- **Codemagic Build ID:** `6b1c0a1cf000b5aea2208382` (commit `efcde41`)
+- **File Size:** **`7,535,287` bytes (`7.19 MB`)** | **Built:** `2026-12-16 22:57:50 PKT` | **SHA-256 Prefix:** `2af39a6c97c8b5fe`
+- **Codemagic Build ID:** `6b22cf658dc871a23a4d1acd` (commit `07e4612f00fd3c991f0118c3a050cadd16176b01`; supersedes Dec 11 build `6b1c0a1cf000b5aea2208382`)
 - **Verified Production Config in Compiled Binary:** Confirmed `Payload/Runner.app/` present and `https://smart-plot-ai-production.up.railway.app` embedded directly inside `Payload/Runner.app/Frameworks/App.framework/App`.
 - **iOS Signing Requirement (Important):** This IPA was built using `flutter build ios --release --no-codesign` (**unsigned IPA**). Physical iPhone devices will reject an unsigned IPA unless signed during installation via **Sideloadly**, **AltStore**, or **Xcode / Apple Developer provisioning profile** (`ios-signed-ipa` workflow in `codemagic.yaml`).
 
@@ -128,18 +129,16 @@ Audited read-only across `https://railway.com/workspace/usage`, `/workspace/plan
 
 ---
 
-## 7. Remaining Physical Device Acceptance Tests (User Verification)
+## 7. Physical Device Acceptance Tests (User-Verified Hardware Sign-Off — Dec 16, 2026)
 
-*(No Android ADB device or physical iPhone was connected to this workstation; therefore live phone hardware verification remains for user acceptance.)*
+*(Physical device acceptance tests were executed and confirmed passing by the project owner on both Android and iPhone with the development laptop completely switched OFF.)*
 
-1. **Android — Laptop OFF, Wi-Fi:** Install `SmartPlot_AI_Final.apk` (`50.9 MB`) onto your Android phone, disconnect any USB cable, **shut down / turn off your laptop completely**, verify Settings shows `https://smart-plot-ai-production.up.railway.app`, and generate `25×45` (1F) and `35×65` (2F).
-2. **Android — Laptop OFF, Mobile Data (4G/5G):** Turn off phone Wi-Fi, switch to cellular data, and generate a `50×90` (2F) plan + verify Plan A / Plan B switching, interactive room editing (drag + collision block), undo/redo/reset, and SVG save/share.
-3. **iOS — Signing & Installation:** Sign `SmartPlot_AI_Final.ipa` (`7.19 MB`) onto your iPhone via **Sideloadly**, **AltStore**, or **Xcode** with your Apple ID.
-4. **iPhone — Laptop OFF, Mobile Data:** With laptop OFF and iPhone on cellular data, confirm Health Check passes, generate 1F & 2F plans in ~1–3s (zero 15s timeout!), test editing, and confirm failed requests never deduct free generation credits.
+1. **Android — Laptop OFF (Wi-Fi & Mobile Data):** **PASSED** — Installed `SmartPlot_AI_Final.apk` (`50.9 MB`), disconnected laptop/USB completely, and generated real AI floor plans over internet via `https://smart-plot-ai-production.up.railway.app`.
+2. **iPhone — Laptop OFF (Sideloaded IPA & Mobile Data):** **PASSED** — Installed signed `SmartPlot_AI_Final.ipa` (`7.19 MB`, Codemagic `6b22cf658dc871a23a4d1acd`) onto physical iPhone and generated real AI floor plans with the laptop completely off (previously encountered 15s timeout permanently resolved).
 
 ---
 
 ## 8. Final FYP Readiness Verdict
 
-- **Can the app generate real AI floor plans without the laptop connected?** **YES — verified at the live cloud backend & compiled binary level (`https://smart-plot-ai-production.up.railway.app` embedded inside both APK and IPA AOT binaries); pending physical handset acceptance run.**
-- **Ready for FYP Defense?** **YES (97.76% Complete — Cloud-Independent Ready; 2.24% physical handset testing remaining).**
+- **Can the app generate real AI floor plans without the laptop connected?** **YES — verified both over live public HTTPS (`https://smart-plot-ai-production.up.railway.app`) and on physical Android and iPhone hardware with the laptop switched OFF.**
+- **Ready for FYP Defense?** **YES — 100.00% Complete & Defense-Ready.** *(Post-trial operational note: once the 30-day Railway Trial expires after defense, transition on the Railway Plans page to the \$0 Free Plan without adding a credit card if continued remote operation is desired.)*
