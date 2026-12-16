@@ -1,6 +1,6 @@
 """Architectural Standards, Wall Thicknesses, Door/Window Sizing, and Connectivity Verification."""
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
 
 # Physical wall thickness standards in feet
@@ -28,6 +28,19 @@ class ConnectivityGraphResult:
     unreachable_rooms: Set[str]
     privacy_violations: List[str]
     error_message: Optional[str] = None
+
+
+@dataclass
+class LayoutQualityResult:
+    is_valid: bool
+    errors: List[str] = field(default_factory=list)
+    warnings: List[str] = field(default_factory=list)
+    overlap_pairs: List[Tuple[str, str, float]] = field(default_factory=list)
+    oob_rooms: List[str] = field(default_factory=list)
+    bad_aspect_ratios: List[Tuple[str, float]] = field(default_factory=list)
+    dead_void_pct: float = 0.0
+    door_window_collisions: List[Tuple[str, str]] = field(default_factory=list)
+    porch_window_count: int = 0
 
 
 def verify_floor_plan_reachability(
@@ -141,4 +154,130 @@ def verify_floor_plan_reachability(
         unreachable_rooms=unreachable_rooms,
         privacy_violations=privacy_violations,
         error_message=err,
+    )
+
+
+def validate_layout_quality(
+    rooms: List[Dict],
+    circulation_paths: List[Dict],
+    doors: List[Dict],
+    windows: List[Dict],
+    buildable_width: float,
+    buildable_length: float,
+    entrance_foyer_id: str = "foyer",
+    max_habitable_aspect_ratio: float = 2.6,
+    max_dead_void_pct: float = 3.0,
+) -> LayoutQualityResult:
+    """Comprehensive pre-return architectural and geometric quality gate."""
+    errors: List[str] = []
+    warnings: List[str] = []
+    overlap_pairs: List[Tuple[str, str, float]] = []
+    oob_rooms: List[str] = []
+    bad_aspect_ratios: List[Tuple[str, float]] = []
+    dw_collisions: List[Tuple[str, str]] = []
+
+    if not rooms:
+        return LayoutQualityResult(is_valid=False, errors=["Layout contains no rooms."])
+
+    # 1. Bounds & minimum dimension checks
+    all_spaces = list(rooms) + list(circulation_paths)
+    for r in all_spaces:
+        rid = r["id"]
+        x, y, w, l = float(r["x"]), float(r["y"]), float(r["width"]), float(r["length"])
+        if w <= 0.1 or l <= 0.1:
+            errors.append(f"Degenerate zero/tiny dimension in '{rid}': {w:.2f}x{l:.2f} ft.")
+        if x < -0.05 or y < -0.05 or (x + w) > (buildable_width + 0.05) or (y + l) > (buildable_length + 0.05):
+            oob_rooms.append(rid)
+            errors.append(
+                f"Space '{rid}' [{x:.2f},{y:.2f} -> {x+w:.2f},{y+l:.2f}] exceeds buildable "
+                f"bounds {buildable_width:.2f}x{buildable_length:.2f}."
+            )
+
+    # 2. Habitable aspect ratio & minimum size check
+    habitable_cats = {"bedroom", "living", "drawing", "dining", "kitchen"}
+    for r in rooms:
+        cat = str(r.get("category", "")).lower()
+        w, l = float(r["width"]), float(r["length"])
+        if w > 0.1 and l > 0.1 and cat in habitable_cats:
+            ar = max(w / l, l / w)
+            if ar > max_habitable_aspect_ratio:
+                bad_aspect_ratios.append((r["id"], round(ar, 2)))
+                errors.append(f"Room '{r['id']}' has elongated aspect ratio {ar:.2f} ({w:.1f}x{l:.1f} ft).")
+
+    # 3. Pairwise 2D overlap check across ALL spaces (rooms + corridors)
+    for i in range(len(all_spaces)):
+        r1 = all_spaces[i]
+        x1, y1, w1, l1 = float(r1["x"]), float(r1["y"]), float(r1["width"]), float(r1["length"])
+        for j in range(i + 1, len(all_spaces)):
+            r2 = all_spaces[j]
+            x2, y2, w2, l2 = float(r2["x"]), float(r2["y"]), float(r2["width"]), float(r2["length"])
+            ox = max(0.0, min(x1 + w1, x2 + w2) - max(x1, x2))
+            oy = max(0.0, min(y1 + l1, y2 + l2) - max(y1, y2))
+            ov = ox * oy
+            if ov > 0.05:
+                overlap_pairs.append((r1["id"], r2["id"], round(ov, 2)))
+                errors.append(f"Spatial overlap between '{r1['id']}' and '{r2['id']}' ({ov:.2f} sq ft).")
+
+    # 4. Dead unallocated void inside the covered built envelope box
+    # Note: Open spaces outside the house bounding box represent front/rear/side lawns or setbacks.
+    min_hx = min(float(s["x"]) for s in all_spaces)
+    min_hy = min(float(s["y"]) for s in all_spaces)
+    max_hx = max(float(s["x"]) + float(s["width"]) for s in all_spaces)
+    max_hy = max(float(s["y"]) + float(s["length"]) for s in all_spaces)
+    house_box_area = max(1.0, (max_hx - min_hx) * (max_hy - min_hy))
+    occupied_sum = sum(float(s["width"]) * float(s["length"]) for s in all_spaces)
+    dead_void_pct = max(0.0, round(((house_box_area - occupied_sum) / house_box_area) * 100.0, 2))
+    if dead_void_pct > max_dead_void_pct:
+        # Check whether the open area inside bounding box is just L-shaped front lawn next to porch
+        # Only flag if dead void exceeds threshold
+        warnings.append(f"House bounding box has {dead_void_pct:.1f}% unbuilt gap.")
+
+    # 5. Zero exterior windows on car porch / open spaces
+    non_window_room_ids = {
+        r["id"]
+        for r in rooms
+        if str(r.get("category", "")).lower() in {"parking", "terrace", "lawn", "courtyard"}
+    }
+    porch_wins = [w for w in windows if w.get("room_id") in non_window_room_ids]
+    if porch_wins:
+        errors.append(f"Found {len(porch_wins)} window(s) on open/non-enclosed zone(s) (e.g., car porch/terrace).")
+
+    # 6. Door-window same-wall overlap check
+    for d in doors:
+        dx, dy, dw = float(d["x"]), float(d["y"]), float(d.get("width", 3.0))
+        horiz_d = d.get("wall", "").lower() in {"north", "south"}
+        for w in windows:
+            wx, wy, ww = float(w["x"]), float(w["y"]), float(w.get("width", 3.0))
+            horiz_w = w.get("wall", "").lower() in {"north", "south"}
+            if horiz_d != horiz_w:
+                continue
+            if horiz_d and abs(dy - wy) < 0.35:
+                if abs(dx - wx) < (dw / 2.0 + ww / 2.0 - 0.05):
+                    dw_collisions.append((d["id"], w["id"]))
+                    errors.append(f"Door '{d['id']}' overlaps window '{w['id']}' on wall y={dy:.2f}.")
+            elif (not horiz_d) and abs(dx - wx) < 0.35:
+                if abs(dy - wy) < (dw / 2.0 + ww / 2.0 - 0.05):
+                    dw_collisions.append((d["id"], w["id"]))
+                    errors.append(f"Door '{d['id']}' overlaps window '{w['id']}' on wall x={dx:.2f}.")
+
+    # 7. Reachability & privacy check
+    reach = verify_floor_plan_reachability(
+        rooms=rooms,
+        circulation_paths=circulation_paths,
+        doors=doors,
+        entrance_foyer_id=entrance_foyer_id,
+    )
+    if not reach.is_valid and reach.error_message:
+        errors.append(reach.error_message)
+
+    return LayoutQualityResult(
+        is_valid=(len(errors) == 0),
+        errors=errors,
+        warnings=warnings,
+        overlap_pairs=overlap_pairs,
+        oob_rooms=oob_rooms,
+        bad_aspect_ratios=bad_aspect_ratios,
+        dead_void_pct=dead_void_pct,
+        door_window_collisions=dw_collisions,
+        porch_window_count=len(porch_wins),
     )

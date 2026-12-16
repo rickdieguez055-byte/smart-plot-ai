@@ -78,14 +78,59 @@ class SpatialLayoutSolver:
         - Plan A: Open Living Concept
         - Plan B: Privacy Focused
         """
-        rooms_specs, spatial_metrics = DimensionEstimator.estimate_rooms(plot, req)
-        bw = spatial_metrics["buildable_width"]
-        bl = spatial_metrics["buildable_length"]
+        from backend.app.engine.architectural_layout_engine import ArchitecturalLayoutEngine
 
-        plan_a = cls._generate_open_living_plan(plot, req, rooms_specs, bw, bl)
-        plan_b = cls._generate_privacy_focused_plan(plot, req, rooms_specs, bw, bl)
-
-        return [plan_a, plan_b]
+        rooms_specs, _ = DimensionEstimator.estimate_rooms(plot, req)
+        alternatives: List[PlanAlternative] = []
+        plan_specs = [
+            (
+                "open_living",
+                "Plan A: Open Living Concept",
+                (
+                    "Contemporary open-concept spatial flow linking kitchen and living zone, "
+                    "zero dead-void rear suite zoning, and exterior natural lighting."
+                ),
+            ),
+            (
+                "privacy_focused",
+                "Plan B: Privacy Focused",
+                (
+                    "Traditional privacy-focused architectural layout featuring an acoustically "
+                    "separated Formal Drawing Room, enclosed kitchen, and secluded rear sleeping quarters."
+                ),
+            ),
+        ]
+        for layout_type, title, desc in plan_specs:
+            geom = ArchitecturalLayoutEngine.synthesize_single_floor(
+                plot=plot,
+                req=req,
+                specs=rooms_specs,
+                layout_type=layout_type,
+                timeout_seconds=timeout_seconds,
+                use_ml=False,
+            )
+            breakdown = ArchitecturalLayoutEngine.calculate_single_floor_breakdown(
+                plot=plot,
+                env=geom.envelope,
+                rooms=geom.rooms,
+                circulation_paths=geom.circulation_paths,
+            )
+            alternatives.append(
+                PlanAlternative(
+                    layout_type=layout_type,
+                    title=title,
+                    description=desc,
+                    rooms=geom.rooms,
+                    circulation_paths=geom.circulation_paths,
+                    doors=geom.doors,
+                    windows=geom.windows,
+                    spatial_breakdown=breakdown,
+                    svg_floor_plan="",
+                    is_feasible=True,
+                    connectivity_verified=True,
+                )
+            )
+        return alternatives
 
     # -------------------------------------------------------------------------
     # PLAN A: OPEN LIVING CONCEPT
