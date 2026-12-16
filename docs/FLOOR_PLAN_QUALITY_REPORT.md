@@ -52,28 +52,32 @@ Visual rasterization and programmatic audit (`scratch/before_audit/`) identified
 
 ---
 
-## 3. Before vs. After Quantitative Benchmark (6 Plot Tiers)
+## 3. Before vs. After Quantitative Benchmark & 7-Axis Quality Scores
 
 All cases use explicit plot dimensions (no implicit fixed Marla-to-sq-ft assumptions):
 
-| Test Scenario (Explicit Plot) | Metric | BEFORE Baseline | AFTER Upgrade |
+| Test Scenario (Explicit Plot) | Metric | BEFORE Baseline | AFTER Upgrade (`7-Axis Score / Cands`) |
 | :--- | :--- | :---: | :---: |
-| **5 Marla** (`25×45 ft`, 1F, South) | XML Valid / Overlaps / Dead Void / Porch Wins / Rooms | Invalid XML (`&AMP;`), `0` ov, `3.7%–7.4%` void, **2** porch wins | **Valid XML**, `0` ov, **`0.0%`** void, **`0`** porch wins, `0` bad AR |
-| **7 Marla** (`30×55 ft`, 1F, North, 3B/3B + Dining) | Dining Honored / Dead Void / Porch Wins / Road Edge | Dining dropped, `3.3%–6.2%` void, **2** porch wins, wrong bottom road | **All rooms placed**, **`0.0%`** void, **`0`** porch wins, **Top (North) road** |
-| **10 Marla** (`35×65 ft`, 2F, East, 4B/4B) | Dead Void / F2 Plan Divergence / Rear Lawns / Road Edge | `6.1%–6.6%` void, F2 Plan A == B, `29 ft` beds, **2** porch wins | **`0.0%`** void, **Distinct A & B on GF+F1**, `35×17` rear lawn, **Right (East) road** |
-| **1 Kanal** (`50×90 ft`, 1F, West, 4B/4B + Dining + Store + Lawn) | Beds Placed / Max Habitable AR / Void / Porch Wins | Dropped Bed 4, **`3.66`** (`16×58.5 ft`), `3.2%–4.6%` void, **2** porch wins | **All 4 Beds/4 Baths/Dining/Store/Lawn**, **AR `<= 2.0`**, **`0.0%`** void, **Left (West) road** |
-| **2 Kanal** (`75×120 ft`, 2F, North, 5B/5B + Dining + Store + Lawn) | Max Habitable AR / Dead Void / Side Setbacks | **`5.96`** (`68.5×11.5 ft`), `4.5%` void, `37.5×84 ft` bed (`3,150 ft²`) | **AR `<= 2.1`**, **`0.0%`** void, `8 ft` side setbacks & `75×54 ft` rear garden |
-| **Custom** (`28×52 ft`, 1F, East, `parking=False`, Store) | Degenerate Zero-Width Room / Store Room / XML | **`room_2` = `0.0×13.0 ft`** (`AR 130.0`), `6.0%` void, Invalid XML | **No degenerate rooms (`0` bad AR)**, Store placed, **`0.0%`** void, Valid XML |
+| **5 Marla** (`25×45 ft`, 1F, South) | XML Valid / Overlaps / Dead Void / Porch Wins / Quality | Invalid XML (`&AMP;`), `0` ov, `3.7%–7.4%` void, **2** porch wins | **Plan A: `100.0/100` (`4` cands), Plan B: `99.8/100` (`4` cands)**; Valid XML, **`0.0%`** void, **`0`** porch wins |
+| **5 Marla** (`25×50 ft`, 2F, North) | Stair Alignment / Void / F2 Divergence / Quality | Stair aligned (`gf_powder` door bug), `4%–6%` void, F2 A==B | **Plan A: `99.5/100` (`2` cands), Plan B: `97.2/100` (`2` cands)**; Aligned, **`0.0%`** void, distinct A & B |
+| **7 Marla** (`30×55 ft`, 1F, North, 3B/3B + Dining) | Dining Honored / Dead Void / Porch Wins / Quality | Dining dropped, `3.3%–6.2%` void, **2** porch wins | **Plan A: `99.0/100`, Plan B: `98.7/100`** (`4` cands each); All rooms placed, **`0.0%`** void, **Top road** |
+| **10 Marla** (`35×65 ft`, 1F, South, 3B/3B + Dining) | Void / Proportions / Rear Lawn / Quality | Giant bedrooms, `4%–6%` void | **Plan A: `98.1/100`, Plan B: `96.9/100`** (`4` cands each); `35×13.5` rear lawn, **`0.0%`** void |
+| **10 Marla** (`35×65 ft`, 2F, East, 4B/4B) | Dead Void / F2 Plan Divergence / Rear Lawns / Quality | `6.1%–6.6%` void, F2 Plan A == B, `29 ft` beds, **2** porch wins | **Plan A: `98.9/100`, Plan B: `97.8/100`**; Distinct A & B on GF+F1, `35×17` rear lawn, **Right (East) road** |
+| **1 Kanal** (`50×90 ft`, 1F, West, 4B/4B + Dining + Store + Lawn) | Beds Placed / Max Habitable AR / Void / Quality | Dropped Bed 4, **`3.66`** (`16×58.5 ft`), `3.2%–4.6%` void, **2** porch wins | **Plan A: `95.7/100`, Plan B: `94.4/100`** (`4` cands); **All 4 Beds/4 Baths/Dining/Store/Lawn**, **`0.0%`** void |
+| **1 Kanal** (`50×90 ft`, 2F, South, 5B/5B + Dining + Lawn) | Proportions / Stair Alignment / Setbacks / Quality | Oversized rooms, no side setbacks | **Plan A: `95.2/100`, Plan B: `95.2/100`**; `5 ft` side setbacks, `50×34 ft` rear garden, distinct GF+F1 |
+| **2 Kanal** (`75×120 ft`, 2F, North, 5B/5B + Dining + Store + Lawn) | Max Habitable AR / Dead Void / Side Setbacks / Quality | **`5.96`** (`68.5×11.5 ft`), `4.5%` void, `37.5×84 ft` bed (`3,150 ft²`) | **Plan A: `96.0/100`, Plan B: `95.0/100`**; `8 ft` side setbacks & `75×54 ft` rear garden, **`0.0%`** void |
+| **Custom** (`28×52 ft`, 1F, East, `parking=False`, Store) | Degenerate Zero-Width Room / Store Room / Quality | **`room_2` = `0.0×13.0 ft`** (`AR 130.0`), `6.0%` void, Invalid XML | **Plan A: `100.0/100`, Plan B: `96.5/100`**; No degenerate rooms, Store placed, **`0.0%`** void |
 
-*(All `BEFORE_*` and `AFTER_*` comparison PNGs are archived in the session artifact directory `quality_comparison/`.)*
+*(Weighted 7-axis scorer: Proportions `20%`, Space Efficiency `15%`, Accessibility `15%`, Privacy `15%`, Daylight `15%`, Ventilation `10%`, Circulation `10%`; exposed in API response `metadata.quality_score` and per-alternative `quality_score`. All `BEFORE_*` and `AFTER_*` comparison PNGs are archived in the session artifact directory `quality_comparison/`.)*
 
 ---
 
 ## 4. Automated Test & Verification Summary
 
-- **Python Backend (`python -m pytest tests/ -v`)**: **108 passed, 1 skipped** (`test_e2e` requires running local gateway; `0` failures), including 14 new matrix/orientation/edit/infeasibility checks in [`tests/test_architectural_quality.py`](file:///C:/Users/Mueed/Desktop/smart%20plot_ai/tests/test_architectural_quality.py).
-- **Node.js API Gateway (`node tests/test_gateway.js` vs local `:8000` FastAPI)**: **10/10 passed** (FastAPI Working Set RAM measured at **`311.2 MB`**, `ml_loaded: true`, `ml_version: v2`; multi-floor gateway generation latency `344 ms`).
-- **Flutter Analysis & Tests**: `flutter analyze` **0 issues**; `flutter test` **34/34 passed**, including `svg_render_compatibility_test.dart` verifying `flutter_svg` 2.x renders the upgraded SVGs without exceptions.
+- **Python Backend (`python -m pytest tests/ -v`)**: **112 passed, 1 skipped** (`test_e2e` requires running local gateway; `0` failures), including 18 new matrix (`25×45`, `25×50`, `35×65`, `50×90` in 1F & 2F plus `7M`/`2K`/Custom), orientation, 6-bed, edit round-trip, quality-score & infeasibility checks in [`tests/test_architectural_quality.py`](file:///C:/Users/Mueed/Desktop/smart%20plot_ai/tests/test_architectural_quality.py).
+- **Node.js API Gateway (`node tests/test_gateway.js` vs local `:8000` FastAPI)**: **10/10 passed** (FastAPI Working Set RAM measured at **`311.2 MB`**, `ml_loaded: true`, `ml_version: v2`; multi-floor gateway generation latency `401 ms`).
+- **Flutter Analysis & Tests**: `flutter analyze` **0 issues**; `flutter test` **34/34 passed**, including `svg_render_compatibility_test.dart` verifying `flutter_svg` 2.x renders the upgraded SVGs and furniture symbols without exceptions.
+- **Total Verified Local Checks**: **156 passed, 0 failed**.
 
 ---
 

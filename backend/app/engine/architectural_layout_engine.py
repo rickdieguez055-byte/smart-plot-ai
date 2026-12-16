@@ -18,6 +18,7 @@ from backend.app.engine.architectural_rules import (
     EXT_WALL_THICKNESS,
     INT_WALL_THICKNESS,
     MIN_CORRIDOR_WIDTH,
+    score_floor_plan_quality,
     validate_layout_quality,
 )
 from backend.app.engine.dimension_estimator import DimensionEstimator, RoomSpecification
@@ -437,6 +438,7 @@ class ArchitecturalLayoutEngine:
         timeout_seconds: float = 4.0,
         use_ml: bool = True,
     ) -> SynthesizedFloorGeometry:
+        """Generates multiple CP-SAT + ML V2 candidates, rejects invalid ones, and picks the top quality score."""
         t0 = time.time()
         _, _, bw, bl, _, _, _ = cls.to_feet_factor(plot)
         env = cls.compute_house_envelope(
@@ -455,9 +457,93 @@ class ArchitecturalLayoutEngine:
                 ("bathroom", "kitchen"): 0.25,
             }
             ml_telemetry = {"ml_model_loaded": False, "ml_model_version": "heuristic_fallback"}
-        is_plan_b = layout_type == "privacy_focused"
-        mirror_x = cls._choose_ml_orientation_mirror(plot, ml_scores, is_plan_b)
 
+        is_plan_b = layout_type == "privacy_focused"
+        ml_mirror = cls._choose_ml_orientation_mirror(plot, ml_scores, is_plan_b)
+        ml_aff = round(
+            0.5 * ml_scores.get(("kitchen", "living"), 0.72)
+            + 0.5 * ml_scores.get(("bathroom", "bedroom"), 0.80),
+            4,
+        )
+
+        candidate_configs = [
+            ("balanced", ml_mirror, 1.5),
+            ("generous_living", ml_mirror, 1.5),
+            ("generous_suites", ml_mirror, 1.5),
+            ("balanced", not ml_mirror, 0.0),
+        ]
+
+        best_geom: Optional[SynthesizedFloorGeometry] = None
+        best_rank_score = -1.0
+        valid_count = 0
+        last_errors: List[str] = []
+
+        for profile, mirror_flag, ml_tie_bonus in candidate_configs:
+            try:
+                geom, qual = cls._build_single_floor_candidate(
+                    plot=plot,
+                    req=req,
+                    env=env,
+                    bw=bw,
+                    bl=bl,
+                    is_plan_b=is_plan_b,
+                    mirror_x=mirror_flag,
+                    profile=profile,
+                    timeout_seconds=timeout_seconds,
+                )
+            except SpatialInfeasibilityException as exc:
+                last_errors = list(exc.details.get("errors", [exc.message]))
+                continue
+
+            if not qual.is_valid:
+                last_errors = list(qual.errors)
+                continue
+
+            valid_count += 1
+            q_score = score_floor_plan_quality(
+                rooms=[r.model_dump() for r in geom.rooms],
+                circulation_paths=[c.model_dump() for c in geom.circulation_paths],
+                doors=[d.model_dump() for d in geom.doors],
+                windows=[w.model_dump() for w in geom.windows],
+                quality_result=qual,
+                ml_affinity_score=ml_aff,
+            )
+            rank_score = q_score.overall_score + ml_tie_bonus
+            if rank_score > best_rank_score:
+                best_rank_score = rank_score
+                cand_telemetry = dict(ml_telemetry)
+                cand_telemetry["cpsat_solve_ms"] = round((time.time() - t0) * 1000.0, 2)
+                cand_telemetry["dead_void_pct"] = qual.dead_void_pct
+                cand_telemetry["house_envelope"] = f"{env.house_w:.1f}x{env.house_l:.1f} ({env.tier})"
+                cand_telemetry["selected_profile"] = f"{profile}{'_mirrored' if mirror_flag else ''}"
+                cand_telemetry["candidates_evaluated"] = len(candidate_configs)
+                cand_telemetry["candidates_valid"] = valid_count
+                cand_telemetry["quality_score"] = q_score.to_dict()
+                geom.ml_telemetry = cand_telemetry
+                best_geom = geom
+
+        if best_geom is None:
+            raise SpatialInfeasibilityException(
+                message=f"Layout quality check failed across all candidates: {'; '.join(last_errors)}",
+                details={"errors": last_errors},
+            )
+
+        best_geom.ml_telemetry["candidates_valid"] = valid_count
+        return best_geom
+
+    @classmethod
+    def _build_single_floor_candidate(
+        cls,
+        plot: PlotInput,
+        req: LayoutRequirements,
+        env: PlotEnvelope,
+        bw: float,
+        bl: float,
+        is_plan_b: bool,
+        mirror_x: bool,
+        profile: str,
+        timeout_seconds: float,
+    ) -> Tuple[SynthesizedFloorGeometry, Any]:
         hx0, house_w, house_l = env.hx0, env.house_w, env.house_l
         n_beds = req.bedrooms
         n_baths = req.bathrooms
@@ -505,12 +591,19 @@ class ArchitecturalLayoutEngine:
             mid_baths = min(rem_baths, mid_beds)
             powder_bath = (rem_baths - mid_baths) > 0 or is_plan_b and n_baths > (rear_baths + mid_baths)
 
-        # Solve band depths using CP-SAT
+        # Solve band depths using CP-SAT with profile target modulation
         has_rear_bath_band = rear_baths >= 1 and rear_beds >= 2
-        # For 1 bedroom, attached bath sits inline beside Master Bedroom in Rear Band (zero wasted depth!)
         front_tgt = min(15.0, max(10.5, round(house_l * 0.25 * 2) / 2))
         social_tgt = min(16.0, max(10.5, round(house_l * 0.27 * 2) / 2))
+        rear_tgt = min(17.5, max(11.5, house_l * 0.28))
         lobby_tgt = 6.0 if house_w < 30.0 else 6.5
+
+        if profile == "generous_living":
+            social_tgt = min(17.0, social_tgt + 1.5)
+            front_tgt = max(10.0, front_tgt - 0.5)
+        elif profile == "generous_suites":
+            rear_tgt = min(18.0, rear_tgt + 1.5)
+            social_tgt = max(10.0, social_tgt - 1.0)
 
         bands_spec: List[Tuple[str, float, float, float]] = [
             ("front", 9.5, front_tgt, 16.5),
@@ -520,9 +613,9 @@ class ArchitecturalLayoutEngine:
             bands_spec.append(("mid_bed", 9.0, min(13.0, max(10.0, house_l * 0.21)), 15.0))
         if has_rear_bath_band:
             bands_spec.append(("bath_lobby", 5.0, lobby_tgt, 8.0))
-        bands_spec.append(("rear_bed", 9.5, min(17.5, max(11.5, house_l * 0.28)), 18.5))
+        bands_spec.append(("rear_bed", 9.5, rear_tgt, 18.5))
 
-        depths = cls._solve_band_depths_cpsat(house_l, bands_spec, timeout_seconds=timeout_seconds * 0.4)
+        depths = cls._solve_band_depths_cpsat(house_l, bands_spec, timeout_seconds=timeout_seconds * 0.35)
 
         rooms: List[RoomOutput] = []
         circs: List[CirculationPathOutput] = []
@@ -1008,23 +1101,20 @@ class ArchitecturalLayoutEngine:
             entrance_foyer_id="foyer",
         )
         if not quality.is_valid:
-            # Attempt safe repair if any minor window/reachability edge issue occurred
             raise SpatialInfeasibilityException(
                 message=f"Layout quality check failed: {'; '.join(quality.errors)}",
                 details={"errors": quality.errors},
             )
 
-        ml_telemetry["cpsat_solve_ms"] = round((time.time() - t0) * 1000.0, 2)
-        ml_telemetry["dead_void_pct"] = quality.dead_void_pct
-        ml_telemetry["house_envelope"] = f"{env.house_w:.1f}x{env.house_l:.1f} ({env.tier})"
-
-        return SynthesizedFloorGeometry(
-            rooms=rooms,
-            circulation_paths=circs,
-            doors=doors,
-            windows=windows,
-            envelope=env,
-            ml_telemetry=ml_telemetry,
+        return (
+            SynthesizedFloorGeometry(
+                rooms=rooms,
+                circulation_paths=circs,
+                doors=doors,
+                windows=windows,
+                envelope=env,
+            ),
+            quality,
         )
 
     @classmethod

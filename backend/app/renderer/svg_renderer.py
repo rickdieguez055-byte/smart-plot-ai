@@ -573,6 +573,25 @@ class SVGFloorPlanRenderer:
             return {"south": "bottom", "north": "top", "east": "right", "west": "left"}[road_side]
         return map_wall(door.wall)
 
+    @staticmethod
+    def _edge_has_door(
+        edge: str,
+        vx: float,
+        vy: float,
+        vw: float,
+        vh: float,
+        view_door_pts: List[Tuple[float, float]],
+    ) -> bool:
+        """Checks whether any door sits on a specific view-space wall of a room box."""
+        tol = 5.5
+        if edge == "top":
+            return any(abs(dy - vy) < tol and (vx - 2.0 <= dx <= vx + vw + 2.0) for dx, dy in view_door_pts)
+        if edge == "bottom":
+            return any(abs(dy - (vy + vh)) < tol and (vx - 2.0 <= dx <= vx + vw + 2.0) for dx, dy in view_door_pts)
+        if edge == "left":
+            return any(abs(dx - vx) < tol and (vy - 2.0 <= dy <= vy + vh + 2.0) for dx, dy in view_door_pts)
+        return any(abs(dx - (vx + vw)) < tol and (vy - 2.0 <= dy <= vy + vh + 2.0) for dx, dy in view_door_pts)
+
     @classmethod
     def _render_room_fixtures(
         cls,
@@ -585,7 +604,7 @@ class SVGFloorPlanRenderer:
         road_side: str,
         view_door_pts: Optional[List[Tuple[float, float]]] = None,
     ) -> str:
-        """Draws clean subtle architectural fixture/furniture cues without crowding text or crossing doors."""
+        """Draws clean subtle architectural furniture & fixture symbols strictly clear of doors."""
         parts: List[str] = []
         view_door_pts = view_door_pts or []
         if cat == "staircase":
@@ -647,57 +666,143 @@ class SVGFloorPlanRenderer:
             )
             return "".join(parts)
 
+        has_top = cls._edge_has_door("top", vx, vy, vw, vh, view_door_pts)
+        has_bot = cls._edge_has_door("bottom", vx, vy, vw, vh, view_door_pts)
+        has_left = cls._edge_has_door("left", vx, vy, vw, vh, view_door_pts)
+        has_right = cls._edge_has_door("right", vx, vy, vw, vh, view_door_pts)
+
         if cat == "parking" and vw >= 65.0 and vh >= 65.0:
-            cw = min(vw * 0.56, 72.0)
-            ch = min(vh * 0.65, 110.0)
-            cx0 = vx + (vw - cw) / 2.0
-            cy0 = vy + (vh - ch) / 2.0
-            parts.append(
-                f'<rect x="{cx0:.1f}" y="{cy0:.1f}" width="{cw:.1f}" height="{ch:.1f}" '
-                f'fill="none" stroke="#94A3B8" stroke-width="1.0" stroke-dasharray="5,3" rx="6" />'
-            )
+            # Architectural top-down sedan outline centered inside parking bay
+            if vh >= vw:
+                cw = min(vw * 0.54, 62.0)
+                ch = min(vh * 0.66, 112.0)
+                cx0 = vx + (vw - cw) / 2.0
+                cy0 = vy + (vh - ch) / 2.0
+                parts.append(
+                    f'<rect x="{cx0:.1f}" y="{cy0:.1f}" width="{cw:.1f}" height="{ch:.1f}" '
+                    f'fill="#FFFFFF" fill-opacity="0.55" stroke="#94A3B8" stroke-width="1.1" rx="10" />'
+                )
+                # Windshield & rear glass architectural cues
+                parts.append(
+                    f'<rect x="{cx0 + 5:.1f}" y="{cy0 + ch * 0.24:.1f}" width="{cw - 10:.1f}" height="{ch * 0.44:.1f}" '
+                    f'fill="none" stroke="#CBD5E1" stroke-width="0.9" rx="5" />'
+                )
+            else:
+                cw = min(vw * 0.66, 112.0)
+                ch = min(vh * 0.54, 62.0)
+                cx0 = vx + (vw - cw) / 2.0
+                cy0 = vy + (vh - ch) / 2.0
+                parts.append(
+                    f'<rect x="{cx0:.1f}" y="{cy0:.1f}" width="{cw:.1f}" height="{ch:.1f}" '
+                    f'fill="#FFFFFF" fill-opacity="0.55" stroke="#94A3B8" stroke-width="1.1" rx="10" />'
+                )
+                parts.append(
+                    f'<rect x="{cx0 + cw * 0.24:.1f}" y="{cy0 + 5:.1f}" width="{cw * 0.44:.1f}" height="{ch - 10:.1f}" '
+                    f'fill="none" stroke="#CBD5E1" stroke-width="0.9" rx="5" />'
+                )
         elif cat == "kitchen" and vw >= 60.0 and vh >= 55.0:
-            # Place counter strip on top edge ONLY if no door sits near top edge; otherwise place on bottom edge
+            # Counter + sink + burner circles placed strictly along a door-free wall
             c_depth = min(13.0, min(vw, vh) * 0.16)
-            top_has_door = any(
-                abs(dy - vy) < 5.0 and (vx - 2.0 <= dx <= vx + vw + 2.0)
-                for dx, dy in view_door_pts
-            )
-            cy_bar = (vy + vh - c_depth - 2.0) if top_has_door else (vy + 2.0)
-            parts.append(
-                f'<rect x="{vx + 3:.1f}" y="{cy_bar:.1f}" width="{vw - 6:.1f}" height="{c_depth:.1f}" '
-                f'fill="#FDE68A" fill-opacity="0.45" stroke="#D97706" stroke-width="0.7" />'
-            )
-            parts.append(
-                f'<circle cx="{vx + 16:.1f}" cy="{cy_bar + c_depth / 2:.1f}" r="3.0" fill="none" stroke="#B45309" stroke-width="0.8" />'
-            )
-            parts.append(
-                f'<circle cx="{vx + 25:.1f}" cy="{cy_bar + c_depth / 2:.1f}" r="3.0" fill="none" stroke="#B45309" stroke-width="0.8" />'
-            )
+            if not has_top:
+                cy_bar = vy + 2.5
+                parts.append(
+                    f'<rect x="{vx + 3:.1f}" y="{cy_bar:.1f}" width="{vw - 6:.1f}" height="{c_depth:.1f}" '
+                    f'fill="#FDE68A" fill-opacity="0.45" stroke="#D97706" stroke-width="0.8" />'
+                )
+                parts.append(f'<circle cx="{vx + 16:.1f}" cy="{cy_bar + c_depth / 2:.1f}" r="3.0" fill="none" stroke="#B45309" stroke-width="0.8" />')
+                parts.append(f'<circle cx="{vx + 25:.1f}" cy="{cy_bar + c_depth / 2:.1f}" r="3.0" fill="none" stroke="#B45309" stroke-width="0.8" />')
+                parts.append(f'<rect x="{vx + vw - 24:.1f}" y="{cy_bar + 2:.1f}" width="14" height="{max(4.0, c_depth - 4):.1f}" fill="#FFFBEB" stroke="#B45309" stroke-width="0.7" rx="1" />')
+            elif not has_bot:
+                cy_bar = vy + vh - c_depth - 2.5
+                parts.append(
+                    f'<rect x="{vx + 3:.1f}" y="{cy_bar:.1f}" width="{vw - 6:.1f}" height="{c_depth:.1f}" '
+                    f'fill="#FDE68A" fill-opacity="0.45" stroke="#D97706" stroke-width="0.8" />'
+                )
+                parts.append(f'<circle cx="{vx + 16:.1f}" cy="{cy_bar + c_depth / 2:.1f}" r="3.0" fill="none" stroke="#B45309" stroke-width="0.8" />')
+                parts.append(f'<circle cx="{vx + 25:.1f}" cy="{cy_bar + c_depth / 2:.1f}" r="3.0" fill="none" stroke="#B45309" stroke-width="0.8" />')
+                parts.append(f'<rect x="{vx + vw - 24:.1f}" y="{cy_bar + 2:.1f}" width="14" height="{max(4.0, c_depth - 4):.1f}" fill="#FFFBEB" stroke="#B45309" stroke-width="0.7" rx="1" />')
+            elif not has_left:
+                parts.append(
+                    f'<rect x="{vx + 2.5:.1f}" y="{vy + 3:.1f}" width="{c_depth:.1f}" height="{vh - 6:.1f}" '
+                    f'fill="#FDE68A" fill-opacity="0.45" stroke="#D97706" stroke-width="0.8" />'
+                )
+            elif not has_right:
+                parts.append(
+                    f'<rect x="{vx + vw - c_depth - 2.5:.1f}" y="{vy + 3:.1f}" width="{c_depth:.1f}" height="{vh - 6:.1f}" '
+                    f'fill="#FDE68A" fill-opacity="0.45" stroke="#D97706" stroke-width="0.8" />'
+                )
         elif cat == "bathroom" and vw >= 38.0 and vh >= 38.0:
-            parts.append(
-                f'<rect x="{vx + 4:.1f}" y="{vy + 4:.1f}" width="12" height="8" rx="3" fill="#CCFBF1" stroke="#0F766E" stroke-width="0.7" />'
-            )
-            parts.append(
-                f'<circle cx="{vx + vw - 10:.1f}" cy="{vy + vh - 10:.1f}" r="4.5" fill="#CCFBF1" stroke="#0F766E" stroke-width="0.7" />'
-            )
+            # WC cistern+bowl on door-free corner and vanity washbasin on opposite side
+            wc_x = vx + 5.0 if not has_left else vx + vw - 17.0
+            wc_y = vy + 5.0 if not has_top else vy + vh - 16.0
+            parts.append(f'<rect x="{wc_x:.1f}" y="{wc_y:.1f}" width="11" height="5" rx="1.5" fill="#CCFBF1" stroke="#0F766E" stroke-width="0.7" />')
+            parts.append(f'<ellipse cx="{wc_x + 5.5:.1f}" cy="{wc_y + 9.0:.1f}" rx="4.2" ry="4.8" fill="#FFFFFF" stroke="#0F766E" stroke-width="0.7" />')
+            sb_x = vx + vw - 11.0 if wc_x < vx + vw / 2.0 else vx + 11.0
+            sb_y = vy + vh - 10.0 if wc_y < vy + vh / 2.0 else vy + 10.0
+            parts.append(f'<circle cx="{sb_x:.1f}" cy="{sb_y:.1f}" r="4.5" fill="#FFFFFF" stroke="#0F766E" stroke-width="0.7" />')
         elif cat == "bedroom" and vw >= 90.0 and vh >= 90.0:
-            bw_px = min(44.0, vw * 0.36)
+            # Double bed against a door-free wall with headboard, pillows & bedside tables
+            bw_px = min(46.0, vw * 0.36)
             bh_px = min(52.0, vh * 0.40)
-            bx0 = vx + (vw - bw_px) / 2.0
-            by0 = vy + 6.0
+            if not has_top:
+                bx0 = vx + (vw - bw_px) / 2.0
+                by0 = vy + 5.0
+                pill_y = by0 + 4.0
+            elif not has_bot:
+                bx0 = vx + (vw - bw_px) / 2.0
+                by0 = vy + vh - bh_px - 5.0
+                pill_y = by0 + bh_px - 11.0
+            else:
+                bx0 = vx + 6.0 if not has_left else vx + vw - bw_px - 6.0
+                by0 = vy + 6.0
+                pill_y = by0 + 4.0
             parts.append(
                 f'<rect x="{bx0:.1f}" y="{by0:.1f}" width="{bw_px:.1f}" height="{bh_px:.1f}" '
-                f'fill="#FFFFFF" fill-opacity="0.65" stroke="#CBD5E1" stroke-width="0.9" rx="2" />'
+                f'fill="#FFFFFF" fill-opacity="0.72" stroke="#CBD5E1" stroke-width="0.9" rx="2" />'
             )
             parts.append(
-                f'<rect x="{bx0 + 3:.1f}" y="{by0 + 3:.1f}" width="{(bw_px - 8) / 2:.1f}" height="7" '
+                f'<rect x="{bx0 + 3:.1f}" y="{pill_y:.1f}" width="{(bw_px - 8) / 2:.1f}" height="7" '
                 f'fill="#E2E8F0" stroke="#CBD5E1" stroke-width="0.6" rx="1" />'
             )
             parts.append(
-                f'<rect x="{bx0 + bw_px / 2 + 1:.1f}" y="{by0 + 3:.1f}" width="{(bw_px - 8) / 2:.1f}" height="7" '
+                f'<rect x="{bx0 + bw_px / 2 + 1:.1f}" y="{pill_y:.1f}" width="{(bw_px - 8) / 2:.1f}" height="7" '
                 f'fill="#E2E8F0" stroke="#CBD5E1" stroke-width="0.6" rx="1" />'
             )
+            # Subtle bedside tables
+            if bw_px + 24.0 < vw - 12.0:
+                parts.append(f'<rect x="{bx0 - 11:.1f}" y="{pill_y:.1f}" width="8" height="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.6" rx="1" />')
+                parts.append(f'<rect x="{bx0 + bw_px + 3:.1f}" y="{pill_y:.1f}" width="8" height="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.6" rx="1" />')
+        elif cat in {"living", "drawing"} and vw >= 95.0 and vh >= 85.0:
+            rname_low = room.name.lower()
+            if "dining" in rname_low and "living" not in rname_low and "open" not in rname_low:
+                # Dining table + 4 perimeter chairs in upper/lower half clear of center text
+                tw = min(38.0, vw * 0.36)
+                th = min(22.0, vh * 0.24)
+                tx0 = vx + (vw - tw) / 2.0
+                ty0 = vy + 10.0 if not has_top else (vy + vh - th - 10.0)
+                parts.append(f'<rect x="{tx0:.1f}" y="{ty0:.1f}" width="{tw:.1f}" height="{th:.1f}" fill="#FFFFFF" fill-opacity="0.7" stroke="#CBD5E1" stroke-width="0.9" rx="2" />')
+                for cx_ch in (tx0 + tw * 0.25 - 3, tx0 + tw * 0.75 - 3):
+                    parts.append(f'<rect x="{cx_ch:.1f}" y="{ty0 - 5:.1f}" width="6" height="4" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="0.6" rx="1" />')
+                    parts.append(f'<rect x="{cx_ch:.1f}" y="{ty0 + th + 1:.1f}" width="6" height="4" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="0.6" rx="1" />')
+            else:
+                # Sofa + coffee table tucked along a door-free wall edge
+                sw_px = min(56.0, vw * 0.44)
+                sd_px = 13.0
+                if not has_top:
+                    sx0, sy0 = vx + (vw - sw_px) / 2.0, vy + 6.0
+                    parts.append(f'<rect x="{sx0:.1f}" y="{sy0:.1f}" width="{sw_px:.1f}" height="{sd_px:.1f}" fill="#FFFFFF" fill-opacity="0.75" stroke="#CBD5E1" stroke-width="0.9" rx="2" />')
+                    parts.append(f'<rect x="{sx0 + 2:.1f}" y="{sy0 + 1.5:.1f}" width="{sw_px - 4:.1f}" height="3.5" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="0.5" rx="1" />')
+                    parts.append(f'<rect x="{sx0 + sw_px * 0.22:.1f}" y="{sy0 + sd_px + 4:.1f}" width="{sw_px * 0.56:.1f}" height="8" fill="#FFFFFF" fill-opacity="0.6" stroke="#CBD5E1" stroke-width="0.7" rx="1.5" />')
+                elif not has_bot:
+                    sx0, sy0 = vx + (vw - sw_px) / 2.0, vy + vh - sd_px - 6.0
+                    parts.append(f'<rect x="{sx0:.1f}" y="{sy0:.1f}" width="{sw_px:.1f}" height="{sd_px:.1f}" fill="#FFFFFF" fill-opacity="0.75" stroke="#CBD5E1" stroke-width="0.9" rx="2" />')
+                    parts.append(f'<rect x="{sx0 + 2:.1f}" y="{sy0 + sd_px - 5:.1f}" width="{sw_px - 4:.1f}" height="3.5" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="0.5" rx="1" />')
+                    parts.append(f'<rect x="{sx0 + sw_px * 0.22:.1f}" y="{sy0 - 12:.1f}" width="{sw_px * 0.56:.1f}" height="8" fill="#FFFFFF" fill-opacity="0.6" stroke="#CBD5E1" stroke-width="0.7" rx="1.5" />')
+                elif not has_left or not has_right:
+                    sx0 = (vx + 6.0) if not has_left else (vx + vw - sd_px - 6.0)
+                    sh_px = min(54.0, vh * 0.44)
+                    sy0 = vy + (vh - sh_px) / 2.0
+                    parts.append(f'<rect x="{sx0:.1f}" y="{sy0:.1f}" width="{sd_px:.1f}" height="{sh_px:.1f}" fill="#FFFFFF" fill-opacity="0.75" stroke="#CBD5E1" stroke-width="0.9" rx="2" />')
 
         return "".join(parts)
 

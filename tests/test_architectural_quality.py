@@ -14,10 +14,14 @@ client = TestClient(app)
 
 PLOT_MATRIX = [
     ("5marla_25x45_1F_South", 25.0, 45.0, OrientationEnum.SOUTH, LayoutRequirements(bedrooms=2, bathrooms=2, floors=1, parking=True)),
+    ("5marla_25x45_2F_South", 25.0, 45.0, OrientationEnum.SOUTH, LayoutRequirements(bedrooms=3, bathrooms=3, floors=2, parking=True)),
+    ("5marla_25x50_1F_North", 25.0, 50.0, OrientationEnum.NORTH, LayoutRequirements(bedrooms=3, bathrooms=2, floors=1, parking=True)),
     ("5marla_25x50_2F_North", 25.0, 50.0, OrientationEnum.NORTH, LayoutRequirements(bedrooms=3, bathrooms=3, floors=2, parking=True)),
     ("7marla_30x55_1F_North", 30.0, 55.0, OrientationEnum.NORTH, LayoutRequirements(bedrooms=3, bathrooms=3, floors=1, parking=True, dining_room=True)),
+    ("10marla_35x65_1F_South", 35.0, 65.0, OrientationEnum.SOUTH, LayoutRequirements(bedrooms=3, bathrooms=3, floors=1, parking=True, dining_room=True)),
     ("10marla_35x65_2F_East", 35.0, 65.0, OrientationEnum.EAST, LayoutRequirements(bedrooms=4, bathrooms=4, floors=2, parking=True)),
     ("1kanal_50x90_1F_West", 50.0, 90.0, OrientationEnum.WEST, LayoutRequirements(bedrooms=4, bathrooms=4, floors=1, parking=True, dining_room=True, store_room=True, lawn=True)),
+    ("1kanal_50x90_2F_South", 50.0, 90.0, OrientationEnum.SOUTH, LayoutRequirements(bedrooms=5, bathrooms=5, floors=2, parking=True, dining_room=True, lawn=True)),
     ("2kanal_75x120_2F_North", 75.0, 120.0, OrientationEnum.NORTH, LayoutRequirements(bedrooms=5, bathrooms=5, floors=2, parking=True, dining_room=True, store_room=True, lawn=True)),
     ("custom_28x52_1F_East_NoPark", 28.0, 52.0, OrientationEnum.EAST, LayoutRequirements(bedrooms=2, bathrooms=2, floors=1, parking=False, store_room=True)),
 ]
@@ -37,9 +41,18 @@ def test_architectural_quality_across_plot_tiers(name, width, length, orient, re
     assert resp.status == "success"
     assert len(resp.alternatives) == 2
 
+    q_meta = resp.metadata.get("quality_score")
+    assert q_meta is not None and q_meta["overall_score"] >= 80.0
+    assert q_meta["passed_hard_gate"] is True
+    assert resp.metadata.get("candidates_evaluated", 0) >= 2
+
     plan_a, plan_b = resp.alternatives[0], resp.alternatives[1]
     assert plan_a.generation_mode == "ml_hybrid"
     assert plan_b.generation_mode == "ml_hybrid"
+    assert plan_a.quality_score is not None and plan_a.quality_score["overall_score"] >= 80.0
+    assert plan_b.quality_score is not None and plan_b.quality_score["overall_score"] >= 80.0
+    assert plan_a.candidates_evaluated >= 2
+    assert plan_b.candidates_evaluated >= 2
 
     # Plan A and Plan B must produce meaningfully distinct geometries
     a_coords = [(r.id, r.x, r.y, r.width, r.length) for r in plan_a.rooms]

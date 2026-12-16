@@ -132,6 +132,8 @@ class PlanGenerationService:
                 "rooms_count": len(primary.rooms),
                 "alternatives_count": len(alternatives),
                 "floors_count": primary.floors_count,
+                "quality_score": primary.quality_score,
+                "candidates_evaluated": primary.candidates_evaluated,
             },
             spatial_breakdown=primary.spatial_breakdown,
             doors=primary.doors,

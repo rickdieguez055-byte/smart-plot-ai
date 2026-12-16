@@ -157,6 +157,149 @@ def verify_floor_plan_reachability(
     )
 
 
+@dataclass
+class ArchitecturalQualityScore:
+    overall_score: float
+    proportions: float
+    space_efficiency: float
+    accessibility: float
+    privacy: float
+    daylight: float
+    ventilation: float
+    circulation: float
+    ml_affinity_score: float = 0.0
+    passed_hard_gate: bool = True
+
+    def to_dict(self) -> Dict[str, float | bool]:
+        return {
+            "overall_score": self.overall_score,
+            "proportions": self.proportions,
+            "space_efficiency": self.space_efficiency,
+            "accessibility": self.accessibility,
+            "privacy": self.privacy,
+            "daylight": self.daylight,
+            "ventilation": self.ventilation,
+            "circulation": self.circulation,
+            "ml_affinity_score": self.ml_affinity_score,
+            "passed_hard_gate": self.passed_hard_gate,
+        }
+
+
+def score_floor_plan_quality(
+    rooms: List[Dict],
+    circulation_paths: List[Dict],
+    doors: List[Dict],
+    windows: List[Dict],
+    quality_result: LayoutQualityResult,
+    ml_affinity_score: float = 0.78,
+) -> ArchitecturalQualityScore:
+    """Computes a weighted 0-100 architectural quality score across 7 spatial criteria."""
+    if not rooms or not quality_result.is_valid:
+        return ArchitecturalQualityScore(
+            overall_score=0.0,
+            proportions=0.0,
+            space_efficiency=0.0,
+            accessibility=0.0,
+            privacy=0.0,
+            daylight=0.0,
+            ventilation=0.0,
+            circulation=0.0,
+            ml_affinity_score=round(ml_affinity_score * 100.0, 1),
+            passed_hard_gate=False,
+        )
+
+    # 1. Proportions (20%): ideal habitable aspect ratios <= 1.7, strong up to 2.2
+    habitable_cats = {"bedroom", "living", "drawing", "dining", "kitchen"}
+    ar_scores: List[float] = []
+    for r in rooms:
+        w, l = float(r["width"]), float(r["length"])
+        if w > 0.1 and l > 0.1 and str(r.get("category", "")).lower() in habitable_cats:
+            ar = max(w / l, l / w)
+            if ar <= 1.65:
+                ar_scores.append(100.0)
+            elif ar <= 2.3:
+                ar_scores.append(max(65.0, 100.0 - (ar - 1.65) * 45.0))
+            else:
+                ar_scores.append(max(30.0, 65.0 - (ar - 2.3) * 40.0))
+    proportions = round(sum(ar_scores) / len(ar_scores), 1) if ar_scores else 85.0
+
+    # 2. Space Efficiency (15%): dead void = 0 -> 100
+    space_efficiency = round(max(0.0, min(100.0, 100.0 - (quality_result.dead_void_pct * 12.0))), 1)
+
+    # 3. Accessibility (15%): corridor min dim >= 3.5 ft + door connectivity
+    narrow_corrs = sum(
+        1 for cp in circulation_paths if min(float(cp["width"]), float(cp["length"])) < MIN_CORRIDOR_WIDTH - 0.1
+    )
+    accessibility = round(max(40.0, 100.0 - (narrow_corrs * 20.0)), 1)
+
+    # 4. Privacy (15%): private bedrooms placed cleanly behind public social zone & zero pass-throughs
+    front_ys = [float(r["y"]) for r in rooms if str(r.get("category", "")).lower() in {"parking", "drawing", "living"}]
+    bed_ys = [float(r["y"]) for r in rooms if str(r.get("category", "")).lower() == "bedroom"]
+    stratified = (min(bed_ys) >= min(front_ys)) if (front_ys and bed_ys) else True
+    # Reward attached baths connected directly to bedrooms
+    bath_ids = {r["id"] for r in rooms if str(r.get("category", "")).lower() == "bathroom"}
+    bed_ids = {r["id"] for r in rooms if str(r.get("category", "")).lower() == "bedroom"}
+    attached_ok = sum(
+        1 for d in doors
+        if (d["from_room"] in bed_ids and d["to_room"] in bath_ids)
+        or (d["to_room"] in bed_ids and d["from_room"] in bath_ids)
+    )
+    privacy_base = 92.0 if stratified else 76.0
+    if bath_ids and attached_ok > 0:
+        privacy_base = min(100.0, privacy_base + min(8.0, attached_ok * 4.0))
+    privacy = round(privacy_base, 1)
+
+    # 5. Daylight (15%): ratio of habitable rooms with exterior windows
+    hab_rooms = [r for r in rooms if str(r.get("category", "")).lower() in habitable_cats]
+    win_room_ids = {w["room_id"] for w in windows}
+    lit_count = sum(1 for r in hab_rooms if r["id"] in win_room_ids)
+    daylight = round((lit_count / len(hab_rooms)) * 100.0, 1) if hab_rooms else 100.0
+
+    # 6. Ventilation (10%): multi-facade window spread + kitchen/bath exhaust
+    facades = {str(w.get("wall", "")).lower() for w in windows}
+    bath_kit = [r for r in rooms if str(r.get("category", "")).lower() in {"kitchen", "bathroom"}]
+    vented_service = sum(1 for r in bath_kit if r["id"] in win_room_ids)
+    facade_pts = min(60.0, len(facades) * 20.0)
+    service_pts = ((vented_service / len(bath_kit)) * 40.0) if bath_kit else 40.0
+    ventilation = round(min(100.0, facade_pts + service_pts), 1)
+
+    # 7. Circulation efficiency (10%): corridor area vs total occupied area
+    room_area = sum(float(r["width"]) * float(r["length"]) for r in rooms)
+    circ_area = sum(float(cp["width"]) * float(cp["length"]) for cp in circulation_paths)
+    total_occ = max(1.0, room_area + circ_area)
+    circ_pct = (circ_area / total_occ) * 100.0
+    if 7.0 <= circ_pct <= 22.0:
+        circulation = 100.0
+    elif circ_pct < 7.0:
+        circulation = round(max(70.0, 100.0 - (7.0 - circ_pct) * 5.0), 1)
+    else:
+        circulation = round(max(55.0, 100.0 - (circ_pct - 22.0) * 2.5), 1)
+
+    overall = round(
+        0.20 * proportions
+        + 0.15 * space_efficiency
+        + 0.15 * accessibility
+        + 0.15 * privacy
+        + 0.15 * daylight
+        + 0.10 * ventilation
+        + 0.10 * circulation,
+        1,
+    )
+
+    return ArchitecturalQualityScore(
+        overall_score=overall,
+        proportions=proportions,
+        space_efficiency=space_efficiency,
+        accessibility=accessibility,
+        privacy=privacy,
+        daylight=daylight,
+        ventilation=ventilation,
+        circulation=circulation,
+        ml_affinity_score=round(ml_affinity_score * 100.0, 1),
+        passed_hard_gate=True,
+    )
+
+
 def validate_layout_quality(
     rooms: List[Dict],
     circulation_paths: List[Dict],

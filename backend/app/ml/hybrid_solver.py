@@ -74,8 +74,12 @@ class HybridSpatialSolver:
                 )
                 lk_score = geom.ml_telemetry.get("living_kitchen_affinity", 0.72)
                 bb_score = geom.ml_telemetry.get("bedroom_bath_affinity", 0.80)
+                q_score = geom.ml_telemetry.get("quality_score")
+                cand_eval = int(geom.ml_telemetry.get("candidates_evaluated", 1))
+                q_ovr = q_score.get("overall_score", 0.0) if isinstance(q_score, dict) else 0.0
                 full_desc = (
                     f"{base_desc} (ML V2 Affinity L-K={lk_score:.2f}, Bed-Bath={bb_score:.2f}; "
+                    f"Quality={q_ovr:.1f}/100 across {cand_eval} candidates; "
                     f"Footprint {geom.ml_telemetry.get('house_envelope', '')})."
                 )
 
@@ -94,6 +98,8 @@ class HybridSpatialSolver:
                         connectivity_verified=True,
                         generation_mode="ml_hybrid",
                         fallback_reason=None,
+                        quality_score=q_score,
+                        candidates_evaluated=cand_eval,
                     )
                 )
 

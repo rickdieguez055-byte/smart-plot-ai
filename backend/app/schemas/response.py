@@ -133,6 +133,8 @@ class PlanAlternative(BaseModel):
     svg_first_floor: Optional[str] = Field(default=None, description="First floor SVG rendering")
     staircase_aligned: bool = Field(default=False, description="Whether 3D staircase vertical core is aligned")
     staircase_validation: Optional[Dict[str, Any]] = Field(default=None, description="Detailed staircase geometry and clearance verification")
+    quality_score: Optional[Dict[str, Any]] = Field(default=None, description="Multi-axis architectural quality score metrics")
+    candidates_evaluated: int = Field(default=1, description="Number of CP-SAT candidates evaluated for this layout")
 
 
 class PlanGenerateResponse(BaseModel):

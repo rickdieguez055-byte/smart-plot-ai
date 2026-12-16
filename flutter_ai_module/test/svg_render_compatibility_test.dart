@@ -35,6 +35,10 @@ void main() {
   <line x1="200.0" y1="560.0" x2="200.0" y2="534.0" stroke="#0F172A" stroke-width="1.6" />
   <path d="M 200.0 534.0 A 26.0 26.0 0 0 1 226.0 560.0" fill="none" stroke="#64748B" stroke-width="1.0" stroke-dasharray="2,2" />
   <line x1="120.0" y1="160.0" x2="200.0" y2="160.0" stroke="#0284C7" stroke-width="3.2" />
+  <rect x="600.0" y="200.0" width="56.0" height="13.0" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9" rx="2" />
+  <rect x="612.0" y="217.0" width="32.0" height="8.0" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.7" rx="1.5" />
+  <rect x="700.0" y="200.0" width="11.0" height="5.0" rx="1.5" fill="#CCFBF1" stroke="#0F766E" stroke-width="0.7" />
+  <ellipse cx="705.5" cy="209.0" rx="4.2" ry="4.8" fill="#FFFFFF" stroke="#0F766E" stroke-width="0.7" />
   <text x="276.0" y="360.0" font-size="10.0" font-weight="700" fill="#0F172A" text-anchor="middle">Master Bedroom</text>
 </svg>
 ''';

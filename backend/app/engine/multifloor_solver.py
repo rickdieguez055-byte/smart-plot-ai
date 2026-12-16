@@ -15,6 +15,7 @@ from backend.app.engine.architectural_layout_engine import ArchitecturalLayoutEn
 from backend.app.engine.architectural_rules import (
     EXT_WALL_THICKNESS,
     INT_WALL_THICKNESS,
+    score_floor_plan_quality,
     validate_layout_quality,
     verify_floor_plan_reachability,
 )
@@ -176,6 +177,69 @@ class MultiFloorSpatialSolver:
         ml_telemetry: Dict[str, Any],
         timeout_seconds: float,
     ) -> PlanAlternative:
+        ml_aff = round(
+            0.5 * ml_scores.get(("kitchen", "living"), 0.72)
+            + 0.5 * ml_scores.get(("bathroom", "bedroom"), 0.80),
+            4,
+        )
+
+        # Evaluate 2 multi-floor proportion candidates ("balanced" vs "generous_front") and rank by 7-axis score
+        best_alt: Optional[PlanAlternative] = None
+        best_score = -1.0
+        last_err: Optional[Exception] = None
+        profiles = ("balanced", "generous_front")
+
+        for prof in profiles:
+            try:
+                cand = cls._synthesize_single_multifloor_candidate(
+                    plot=plot,
+                    req=req,
+                    bw=bw,
+                    bl=bl,
+                    layout_type=layout_type,
+                    title=title,
+                    description=description,
+                    ml_scores=ml_scores,
+                    ml_telemetry=ml_telemetry,
+                    ml_aff=ml_aff,
+                    profile=prof,
+                    candidates_evaluated=len(profiles),
+                    timeout_seconds=timeout_seconds,
+                )
+                cand_ovr = float(cand.quality_score.get("overall_score", 0.0)) if cand.quality_score else 0.0
+                if cand_ovr > best_score:
+                    best_score = cand_ovr
+                    best_alt = cand
+            except SpatialInfeasibilityException as exc:
+                last_err = exc
+                continue
+
+        if best_alt is None:
+            if last_err is not None:
+                raise last_err
+            raise SpatialInfeasibilityException(
+                message="Multi-floor architectural quality validation failed across all candidates.",
+                details={"buildable_width": bw, "buildable_length": bl},
+            )
+        return best_alt
+
+    @classmethod
+    def _synthesize_single_multifloor_candidate(
+        cls,
+        plot: PlotInput,
+        req: LayoutRequirements,
+        bw: float,
+        bl: float,
+        layout_type: str,
+        title: str,
+        description: str,
+        ml_scores: Dict[Tuple[str, str], float],
+        ml_telemetry: Dict[str, Any],
+        ml_aff: float,
+        profile: str,
+        candidates_evaluated: int,
+        timeout_seconds: float,
+    ) -> PlanAlternative:
         is_privacy = layout_type == "privacy_focused"
         counts = cls._allocate_floor_counts(req)
         max_beds_floor = max(counts["gf_beds"], counts["f1_beds"])
@@ -212,8 +276,11 @@ class MultiFloorSpatialSolver:
         # Compute optimal synchronized Front depth & Stair depth via CP-SAT
         need_mid = max(1 if gf_mid_beds > 0 else 0, 1 if f1_mid_beds > 0 else 0)
         need_lobby = max(1 if gf_has_lobby else 0, 1 if f1_has_lobby else 0)
+        front_tgt = min(14.5, max(10.0, round(house_l * 0.25 * 2) / 2))
+        if profile == "generous_front":
+            front_tgt = min(15.0, front_tgt + 1.0)
         shared_bands: List[Tuple[str, float, float, float]] = [
-            ("front", 9.0, min(14.5, max(10.0, round(house_l * 0.25 * 2) / 2)), 15.5),
+            ("front", 9.0, front_tgt, 15.5),
             ("stair_social", cls.STAIR_LENGTH, stair_l, 14.5),
         ]
         if need_mid:
@@ -678,11 +745,42 @@ class MultiFloorSpatialSolver:
             ),
         ]
 
+        # Score GF and F1 and average into combined 7-axis quality metrics
+        gf_score = score_floor_plan_quality(
+            rooms=[r.model_dump() for r in gf_rooms],
+            circulation_paths=[cp.model_dump() for cp in gf_circ],
+            doors=[d.model_dump() for d in gf_doors],
+            windows=[w.model_dump() for w in gf_windows],
+            quality_result=gf_qual,
+            ml_affinity_score=ml_aff,
+        )
+        f1_score = score_floor_plan_quality(
+            rooms=[r.model_dump() for r in f1_rooms],
+            circulation_paths=[cp.model_dump() for cp in f1_circ],
+            doors=[d.model_dump() for d in f1_doors],
+            windows=[w.model_dump() for w in f1_windows],
+            quality_result=f1_qual,
+            ml_affinity_score=ml_aff,
+        )
+        combined_quality = {
+            "overall_score": round((gf_score.overall_score + f1_score.overall_score) / 2.0, 1),
+            "proportions": round((gf_score.proportions + f1_score.proportions) / 2.0, 1),
+            "space_efficiency": round((gf_score.space_efficiency + f1_score.space_efficiency) / 2.0, 1),
+            "accessibility": round((gf_score.accessibility + f1_score.accessibility) / 2.0, 1),
+            "privacy": round((gf_score.privacy + f1_score.privacy) / 2.0, 1),
+            "daylight": round((gf_score.daylight + f1_score.daylight) / 2.0, 1),
+            "ventilation": round((gf_score.ventilation + f1_score.ventilation) / 2.0, 1),
+            "circulation": round((gf_score.circulation + f1_score.circulation) / 2.0, 1),
+            "ml_affinity_score": gf_score.ml_affinity_score,
+            "passed_hard_gate": True,
+        }
+
         return PlanAlternative(
             layout_type=layout_type,
             title=title,
             description=(
                 f"{description} (ML V2 Affinity L-K={ml_telemetry.get('living_kitchen_affinity', 0.72):.2f}; "
+                f"Quality={combined_quality['overall_score']:.1f}/100 across {candidates_evaluated} candidates; "
                 f"Footprint {env.house_w:.1f}x{env.house_l:.1f} ft)."
             ),
             rooms=gf_rooms + f1_rooms,
@@ -701,6 +799,8 @@ class MultiFloorSpatialSolver:
             svg_first_floor=svg_f1,
             staircase_aligned=True,
             staircase_validation=stair_val,
+            quality_score=combined_quality,
+            candidates_evaluated=candidates_evaluated,
         )
 
     @classmethod

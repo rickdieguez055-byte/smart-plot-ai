@@ -128,6 +128,8 @@ class SpatialLayoutSolver:
                     svg_floor_plan="",
                     is_feasible=True,
                     connectivity_verified=True,
+                    quality_score=geom.ml_telemetry.get("quality_score"),
+                    candidates_evaluated=int(geom.ml_telemetry.get("candidates_evaluated", 1)),
                 )
             )
         return alternatives

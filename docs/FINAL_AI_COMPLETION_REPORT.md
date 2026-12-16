@@ -21,7 +21,7 @@
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | **Core AI Engine** *(ML V2, CP-SAT, Multi-Floor, SVG, Editor)* | 30% | 98% | **100%** | **30.00%** | Live HTTPS verified across 25×45, 25×50, 35×65 (2F), 50×90 (2F), `ml_hybrid`, staircase alignment, doors/windows, interactive edits & `0.0` V2 `mmap` probability delta |
 | **Backend API, Node.js Gateway & Linux Container** | 15% | 95% | **100%** | **15.00%** | Non-blocking threadpool handlers, `APP_ENV=production`, `SOLVER_NUM_WORKERS=1`, `scikit-learn==1.9.1`, synced `package-lock.json`, live 3x concurrent HTTPS `200 OK`, `/docs` & `/redoc` disabled (`404`) |
-| **Automated QA, ML Verification & Documentation** | 15% | 95% | **100%** | **15.00%** | **152/152 local tests + `flutter analyze` (0 issues)** + Codemagic macOS M2 full CI analyze/test pass + Phase 10 before/after architectural quality & deployment audit |
+| **Automated QA, ML Verification & Documentation** | 15% | 95% | **100%** | **15.00%** | **156/156 local tests + `flutter analyze` (0 issues)** + Codemagic macOS M2 full CI analyze/test pass + Phase 10 before/after architectural quality & 7-axis scorer audit |
 | **Cloud Backend Deployment** *(Live Public HTTPS)* | 15% | 40% | **100%** | **15.00%** | Deployed on Railway (`c8d90558`) at `https://smart-plot-ai-production.up.railway.app`; **596,319s+ (~6.9 days) continuous uptime**, **0 OOM restarts**, **336 MB** load peak |
 | **Android Application** *(Flutter + Final APK)* | 13% | 80% | **100%** | **13.00%** | Fresh `SmartPlot_AI_Final.apk` (`53,360,002 bytes` / `50.9 MB`) compiled with live Railway URL in all 3 ABIs; **user-verified physical Android laptop-OFF acceptance passed** |
 | **iOS Application** *(Codemagic IPA)* | 12% | 72% | **100%** | **12.00%** | Fresh Codemagic `SmartPlot_AI_Final.ipa` (`6b22cf658dc871a23a4d1acd`, `7,535,287 bytes` / `7.19 MB`) compiled with live Railway URL in `App.framework/App`; **user-verified physical iPhone laptop-OFF acceptance passed** |
@@ -90,11 +90,11 @@ Audited read-only across `https://railway.com/workspace/usage`, `/workspace/plan
 ## 4. Complete Regression Test Results
 
 ### Local Suites (Verified on Final Architectural Quality Upgrade)
-- **Python Backend (`python -m pytest tests/ -v`):** **108 passed, 1 skipped** (`test_e2e` requires running local gateway; `0` failures — includes `14` new architectural quality, XML SVG, orientation, 6-bed, edit round-trip & infeasibility tests in `tests/test_architectural_quality.py` plus `tests/test_cloud_readiness.py`; FastAPI measured Working Set **`311.2 MB`** with `ml_loaded: true`, `ml_version: v2`)
+- **Python Backend (`python -m pytest tests/ -v`):** **112 passed, 1 skipped** (`test_e2e` requires running local gateway; `0` failures — includes `18` new architectural quality, 7-axis scoring, `25×45`/`25×50`/`35×65`/`50×90` 1F+2F, XML SVG, orientation, 6-bed, edit round-trip & infeasibility tests in `tests/test_architectural_quality.py` plus `tests/test_cloud_readiness.py`; FastAPI measured Working Set **`311.2 MB`** with `ml_loaded: true`, `ml_version: v2`)
 - **Node.js Gateway (`node tests/test_gateway.js`):** **10 passed, 0 failed** (health, payload validation, 2F plans, independent floor reqs, edit validate/apply, `429` rate limit)
 - **Flutter Static Analysis (`flutter analyze`):** **No issues found (`0 issues`)**
-- **Flutter Unit, Widget, Resilience, SVG & Integration (`flutter test`):** **34 passed, 0 failed** (includes `svg_render_compatibility_test.dart` verifying `flutter_svg` 2.x parses the upgraded architectural SVGs cleanly, plus `cloud_resilience_test.dart` and widget/UI tests)
-- **Local Total:** **152 passed, 0 failed** *(plus full Phase 10 Before/After quality benchmark in [`docs/FLOOR_PLAN_QUALITY_REPORT.md`](FLOOR_PLAN_QUALITY_REPORT.md))*
+- **Flutter Unit, Widget, Resilience, SVG & Integration (`flutter test`):** **34 passed, 0 failed** (includes `svg_render_compatibility_test.dart` verifying `flutter_svg` 2.x parses the upgraded architectural SVGs & furniture primitives cleanly, plus `cloud_resilience_test.dart` and widget/UI tests)
+- **Local Total:** **156 passed, 0 failed** *(plus full Phase 10 Before/After quality benchmark & 7-axis scores `94.4–100.0/100` in [`docs/FLOOR_PLAN_QUALITY_REPORT.md`](FLOOR_PLAN_QUALITY_REPORT.md))*
 
 ### Remote macOS Cloud CI (`Codemagic Build 6b1c0a1cf000b5aea2208382`, Commit `efcde41`)
 - **Runner:** `mac_mini_m2` (`flutter: stable`, `xcode: latest`, `ios-unsigned-ipa`)
