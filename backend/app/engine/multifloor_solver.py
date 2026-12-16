@@ -582,6 +582,27 @@ class MultiFloorSpatialSolver:
         r_f1_b2, c_f1_b2 = ArchitecturalLayoutEngine._place_row_band(
             hx0, f1_y, d_stair, house_w, f1_b2_items, floor=2, mirror_x=mirror_x
         )
+        # Split overly long upper front bath beside staircase into realistic Bath (7.5 ft) + Walk-In Dress/Linen
+        split_fb = next((r for r in r_f1_b2 if r.id == "f1_front_bath" and r.length >= 13.0), None)
+        if split_fb is not None:
+            orig_l = split_fb.length
+            bath_l = 7.5
+            dress_l = round(orig_l - bath_l, 2)
+            split_fb.length = bath_l
+            split_fb.area = round(split_fb.width * bath_l, 2)
+            r_f1_b2.append(
+                RoomOutput(
+                    id="f1_dressing_closet",
+                    name="Walk-In Dress / Closet",
+                    category="utility",
+                    x=split_fb.x,
+                    y=round(split_fb.y + bath_l, 2),
+                    width=split_fb.width,
+                    length=dress_l,
+                    area=round(split_fb.width * dress_l, 2),
+                    floor=2,
+                )
+            )
         f1_rooms.extend(r_f1_b2)
         f1_circ.extend(c_f1_b2)
         f1_y = round(f1_y + d_stair, 2)

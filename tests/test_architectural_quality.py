@@ -120,6 +120,17 @@ def test_architectural_quality_across_plot_tiers(name, width, length, orient, re
             assert total_beds == req.bedrooms
             assert total_baths >= req.bathrooms
 
+            # Verify vertical plumbing shaft coordination: >= 1 F1 bathroom overlaps a GF wet-zone column
+            gf_wet = [r for r in alt.floor_layouts[0].rooms if r.category in {"bathroom", "kitchen"}]
+            f1_baths = [r for r in alt.floor_layouts[1].rooms if r.category == "bathroom"]
+            if gf_wet and f1_baths:
+                wet_aligned = any(
+                    max(0.0, min(b.x + b.width, g.x + g.width) - max(b.x, g.x)) >= 1.5
+                    for b in f1_baths
+                    for g in gf_wet
+                )
+                assert wet_aligned, f"{name} F1 bathrooms do not share vertical wet-zone column with GF"
+
 
 @pytest.mark.parametrize("orient", [OrientationEnum.NORTH, OrientationEnum.SOUTH, OrientationEnum.EAST, OrientationEnum.WEST])
 def test_orientation_road_and_compass_consistency(orient):

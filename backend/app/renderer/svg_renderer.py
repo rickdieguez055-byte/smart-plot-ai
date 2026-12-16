@@ -214,19 +214,21 @@ class SVGFloorPlanRenderer:
         # 1. ARCHITECTURAL TITLE BLOCK
         # ------------------------------------------------------------------
         clean_title = html.escape(plan_title)
+        title_fs = 17.0 if render_w < 750.0 else 19.0
+        sub_fs = 9.5 if render_w < 750.0 else 10.5
         svg.append(
-            f'<text x="{margin:.1f}" y="36" font-size="19" font-weight="800" fill="#0F172A" letter-spacing="-0.2">{clean_title}</text>'
+            f'<text x="{margin:.1f}" y="35" font-size="{title_fs:.1f}" font-weight="800" fill="#0F172A" letter-spacing="-0.2">{clean_title}</text>'
         )
         cov_info = f"Coverage: {utilization_percentage:.1f}%"
         if spatial_breakdown:
             cov_info = (
                 f"Rooms: {spatial_breakdown.net_room_area:.1f} {unit}² | "
-                f"Circulation: {spatial_breakdown.circulation_area:.1f} {unit}² | "
+                f"Circ: {spatial_breakdown.circulation_area:.1f} {unit}² | "
                 f"Walls: {spatial_breakdown.wall_area:.1f} {unit}² | "
-                f"Open/Lawn: {spatial_breakdown.uncovered_area or spatial_breakdown.open_unallocated_area:.1f} {unit}²"
+                f"Open: {spatial_breakdown.uncovered_area or spatial_breakdown.open_unallocated_area:.1f} {unit}²"
             )
         svg.append(
-            f'<text x="{margin:.1f}" y="58" font-size="11" font-weight="500" fill="#475569">'
+            f'<text x="{margin:.1f}" y="56" font-size="{sub_fs:.1f}" font-weight="500" fill="#475569">'
             f'Plot: {p_width:.1f} × {p_length:.1f} {unit} ({p_width * p_length:.0f} {unit}²) | '
             f'{html.escape(cov_info)} | Road Facing: {html.escape(plot.entrance_orientation.value)}'
             f"</text>"
@@ -350,8 +352,8 @@ class SVGFloorPlanRenderer:
             # Architectural interior vector cues (drawn lightly behind typography)
             svg.append(cls._render_room_fixtures(cat, room, vx, vy, vw, vh, road_side, view_door_pts))
 
-            # Typography with adaptive overflow protection
-            cls._append_room_labels(svg, room, cat, theme, vx, vy, vw, vh, unit)
+            # Typography with adaptive overflow protection & door/fixture avoidance
+            cls._append_room_labels(svg, room, cat, theme, vx, vy, vw, vh, unit, view_door_pts)
 
         # Heavy 9" Exterior Structural Masonry Envelope Outline around built rooms/corridors
         if all_built:
@@ -701,10 +703,12 @@ class SVGFloorPlanRenderer:
                     f'fill="none" stroke="#CBD5E1" stroke-width="0.9" rx="5" />'
                 )
         elif cat == "kitchen" and vw >= 60.0 and vh >= 55.0:
-            # Counter + sink + burner circles placed strictly along a door-free wall
+            # Counter + sink + burner circles strictly along door-free walls (L-shaped on large kitchens)
             c_depth = min(13.0, min(vw, vh) * 0.16)
-            if not has_top:
-                cy_bar = vy + 2.5
+            horiz_bar_top = not has_top
+            horiz_bar_bot = has_top and not has_bot
+            cy_bar = (vy + 2.5) if horiz_bar_top else ((vy + vh - c_depth - 2.5) if horiz_bar_bot else None)
+            if cy_bar is not None:
                 parts.append(
                     f'<rect x="{vx + 3:.1f}" y="{cy_bar:.1f}" width="{vw - 6:.1f}" height="{c_depth:.1f}" '
                     f'fill="#FDE68A" fill-opacity="0.45" stroke="#D97706" stroke-width="0.8" />'
@@ -712,15 +716,20 @@ class SVGFloorPlanRenderer:
                 parts.append(f'<circle cx="{vx + 16:.1f}" cy="{cy_bar + c_depth / 2:.1f}" r="3.0" fill="none" stroke="#B45309" stroke-width="0.8" />')
                 parts.append(f'<circle cx="{vx + 25:.1f}" cy="{cy_bar + c_depth / 2:.1f}" r="3.0" fill="none" stroke="#B45309" stroke-width="0.8" />')
                 parts.append(f'<rect x="{vx + vw - 24:.1f}" y="{cy_bar + 2:.1f}" width="14" height="{max(4.0, c_depth - 4):.1f}" fill="#FFFBEB" stroke="#B45309" stroke-width="0.7" rx="1" />')
-            elif not has_bot:
-                cy_bar = vy + vh - c_depth - 2.5
-                parts.append(
-                    f'<rect x="{vx + 3:.1f}" y="{cy_bar:.1f}" width="{vw - 6:.1f}" height="{c_depth:.1f}" '
-                    f'fill="#FDE68A" fill-opacity="0.45" stroke="#D97706" stroke-width="0.8" />'
-                )
-                parts.append(f'<circle cx="{vx + 16:.1f}" cy="{cy_bar + c_depth / 2:.1f}" r="3.0" fill="none" stroke="#B45309" stroke-width="0.8" />')
-                parts.append(f'<circle cx="{vx + 25:.1f}" cy="{cy_bar + c_depth / 2:.1f}" r="3.0" fill="none" stroke="#B45309" stroke-width="0.8" />')
-                parts.append(f'<rect x="{vx + vw - 24:.1f}" y="{cy_bar + 2:.1f}" width="14" height="{max(4.0, c_depth - 4):.1f}" fill="#FFFBEB" stroke="#B45309" stroke-width="0.7" rx="1" />')
+                # L-return along door-free side wall on spacious kitchens
+                if vw >= 95.0 and vh >= 85.0:
+                    side_h = vh - c_depth - 7.0
+                    sy_side = (vy + 2.5 + c_depth) if horiz_bar_top else (vy + 3.0)
+                    if not has_left:
+                        parts.append(
+                            f'<rect x="{vx + 2.5:.1f}" y="{sy_side:.1f}" width="{c_depth:.1f}" height="{side_h:.1f}" '
+                            f'fill="#FDE68A" fill-opacity="0.38" stroke="#D97706" stroke-width="0.7" />'
+                        )
+                    elif not has_right:
+                        parts.append(
+                            f'<rect x="{vx + vw - c_depth - 2.5:.1f}" y="{sy_side:.1f}" width="{c_depth:.1f}" height="{side_h:.1f}" '
+                            f'fill="#FDE68A" fill-opacity="0.38" stroke="#D97706" stroke-width="0.7" />'
+                        )
             elif not has_left:
                 parts.append(
                     f'<rect x="{vx + 2.5:.1f}" y="{vy + 3:.1f}" width="{c_depth:.1f}" height="{vh - 6:.1f}" '
@@ -732,7 +741,7 @@ class SVGFloorPlanRenderer:
                     f'fill="#FDE68A" fill-opacity="0.45" stroke="#D97706" stroke-width="0.8" />'
                 )
         elif cat == "bathroom" and vw >= 38.0 and vh >= 38.0:
-            # WC cistern+bowl on door-free corner and vanity washbasin on opposite side
+            # WC cistern+bowl on door-free corner, vanity basin opposite, and shower bay if roomy
             wc_x = vx + 5.0 if not has_left else vx + vw - 17.0
             wc_y = vy + 5.0 if not has_top else vy + vh - 16.0
             parts.append(f'<rect x="{wc_x:.1f}" y="{wc_y:.1f}" width="11" height="5" rx="1.5" fill="#CCFBF1" stroke="#0F766E" stroke-width="0.7" />')
@@ -740,10 +749,19 @@ class SVGFloorPlanRenderer:
             sb_x = vx + vw - 11.0 if wc_x < vx + vw / 2.0 else vx + 11.0
             sb_y = vy + vh - 10.0 if wc_y < vy + vh / 2.0 else vy + 10.0
             parts.append(f'<circle cx="{sb_x:.1f}" cy="{sb_y:.1f}" r="4.5" fill="#FFFFFF" stroke="#0F766E" stroke-width="0.7" />')
-        elif cat == "bedroom" and vw >= 90.0 and vh >= 90.0:
+            if vw >= 52.0 and vh >= 52.0:
+                sh_sz = min(22.0, min(vw, vh) * 0.34)
+                sh_x = vx + vw - sh_sz - 3.0 if wc_x < vx + vw / 2.0 else vx + 3.0
+                sh_y = vy + 3.0 if wc_y > vy + vh / 2.0 else (vy + vh - sh_sz - 3.0)
+                if abs(sh_x - sb_x) > 8.0 or abs(sh_y - sb_y) > 8.0:
+                    parts.append(
+                        f'<rect x="{sh_x:.1f}" y="{sh_y:.1f}" width="{sh_sz:.1f}" height="{sh_sz:.1f}" '
+                        f'fill="#FFFFFF" fill-opacity="0.45" stroke="#0F766E" stroke-width="0.7" stroke-dasharray="3,2" rx="2" />'
+                    )
+        elif cat == "bedroom" and vw >= 90.0 and vh >= 88.0:
             # Double bed against a door-free wall with headboard, pillows & bedside tables
-            bw_px = min(46.0, vw * 0.36)
-            bh_px = min(52.0, vh * 0.40)
+            bw_px = min(44.0, vw * 0.34)
+            bh_px = min(46.0, vh * 0.34)
             if not has_top:
                 bx0 = vx + (vw - bw_px) / 2.0
                 by0 = vy + 5.0
@@ -777,7 +795,7 @@ class SVGFloorPlanRenderer:
             if "dining" in rname_low and "living" not in rname_low and "open" not in rname_low:
                 # Dining table + 4 perimeter chairs in upper/lower half clear of center text
                 tw = min(38.0, vw * 0.36)
-                th = min(22.0, vh * 0.24)
+                th = min(20.0, vh * 0.22)
                 tx0 = vx + (vw - tw) / 2.0
                 ty0 = vy + 10.0 if not has_top else (vy + vh - th - 10.0)
                 parts.append(f'<rect x="{tx0:.1f}" y="{ty0:.1f}" width="{tw:.1f}" height="{th:.1f}" fill="#FFFFFF" fill-opacity="0.7" stroke="#CBD5E1" stroke-width="0.9" rx="2" />')
@@ -785,24 +803,45 @@ class SVGFloorPlanRenderer:
                     parts.append(f'<rect x="{cx_ch:.1f}" y="{ty0 - 5:.1f}" width="6" height="4" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="0.6" rx="1" />')
                     parts.append(f'<rect x="{cx_ch:.1f}" y="{ty0 + th + 1:.1f}" width="6" height="4" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="0.6" rx="1" />')
             else:
-                # Sofa + coffee table tucked along a door-free wall edge
-                sw_px = min(56.0, vw * 0.44)
+                # Architectural L-sofa or 3-seat sofa + coffee table strictly inward inside room bounds
+                sw_px = min(62.0, vw * 0.36)
                 sd_px = 13.0
-                if not has_top:
-                    sx0, sy0 = vx + (vw - sw_px) / 2.0, vy + 6.0
-                    parts.append(f'<rect x="{sx0:.1f}" y="{sy0:.1f}" width="{sw_px:.1f}" height="{sd_px:.1f}" fill="#FFFFFF" fill-opacity="0.75" stroke="#CBD5E1" stroke-width="0.9" rx="2" />')
-                    parts.append(f'<rect x="{sx0 + 2:.1f}" y="{sy0 + 1.5:.1f}" width="{sw_px - 4:.1f}" height="3.5" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="0.5" rx="1" />')
-                    parts.append(f'<rect x="{sx0 + sw_px * 0.22:.1f}" y="{sy0 + sd_px + 4:.1f}" width="{sw_px * 0.56:.1f}" height="8" fill="#FFFFFF" fill-opacity="0.6" stroke="#CBD5E1" stroke-width="0.7" rx="1.5" />')
+                if not has_left:
+                    sx0 = vx + 8.0
+                    sy0 = vy + 10.0 if not has_top else (vy + vh - sd_px - 10.0)
+                elif not has_right:
+                    sx0 = vx + vw - sw_px - 8.0
+                    sy0 = vy + 10.0 if not has_top else (vy + vh - sd_px - 10.0)
+                elif not has_top:
+                    sx0 = vx + (vw - sw_px) / 2.0
+                    sy0 = vy + 7.0
                 elif not has_bot:
-                    sx0, sy0 = vx + (vw - sw_px) / 2.0, vy + vh - sd_px - 6.0
-                    parts.append(f'<rect x="{sx0:.1f}" y="{sy0:.1f}" width="{sw_px:.1f}" height="{sd_px:.1f}" fill="#FFFFFF" fill-opacity="0.75" stroke="#CBD5E1" stroke-width="0.9" rx="2" />')
-                    parts.append(f'<rect x="{sx0 + 2:.1f}" y="{sy0 + sd_px - 5:.1f}" width="{sw_px - 4:.1f}" height="3.5" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="0.5" rx="1" />')
-                    parts.append(f'<rect x="{sx0 + sw_px * 0.22:.1f}" y="{sy0 - 12:.1f}" width="{sw_px * 0.56:.1f}" height="8" fill="#FFFFFF" fill-opacity="0.6" stroke="#CBD5E1" stroke-width="0.7" rx="1.5" />')
-                elif not has_left or not has_right:
-                    sx0 = (vx + 6.0) if not has_left else (vx + vw - sd_px - 6.0)
-                    sh_px = min(54.0, vh * 0.44)
-                    sy0 = vy + (vh - sh_px) / 2.0
-                    parts.append(f'<rect x="{sx0:.1f}" y="{sy0:.1f}" width="{sd_px:.1f}" height="{sh_px:.1f}" fill="#FFFFFF" fill-opacity="0.75" stroke="#CBD5E1" stroke-width="0.9" rx="2" />')
+                    sx0 = vx + (vw - sw_px) / 2.0
+                    sy0 = vy + vh - sd_px - 7.0
+                else:
+                    sx0, sy0 = vx + 12.0, vy + 12.0
+
+                is_bottom_sofa = sy0 > (vy + vh / 2.0)
+                parts.append(f'<rect x="{sx0:.1f}" y="{sy0:.1f}" width="{sw_px:.1f}" height="{sd_px:.1f}" fill="#FFFFFF" fill-opacity="0.78" stroke="#CBD5E1" stroke-width="0.9" rx="2" />')
+                back_y = (sy0 + sd_px - 5.0) if is_bottom_sofa else (sy0 + 1.5)
+                parts.append(f'<rect x="{sx0 + 2:.1f}" y="{back_y:.1f}" width="{sw_px - 4:.1f}" height="3.5" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="0.5" rx="1" />')
+                # L-return wing & coffee table ALWAYS project inward toward room center
+                if vw >= 145.0 and vh >= 95.0:
+                    wing_x = sx0 if sx0 < vx + vw / 2.0 else (sx0 + sw_px - sd_px)
+                    wing_y = (sy0 - 22.0) if is_bottom_sofa else (sy0 + sd_px)
+                    parts.append(f'<rect x="{wing_x:.1f}" y="{wing_y:.1f}" width="{sd_px:.1f}" height="22" fill="#FFFFFF" fill-opacity="0.78" stroke="#CBD5E1" stroke-width="0.9" rx="2" />')
+                tbl_y = (sy0 - 14.0) if is_bottom_sofa else (sy0 + sd_px + 5.0)
+                parts.append(f'<rect x="{sx0 + sw_px * 0.25:.1f}" y="{tbl_y:.1f}" width="{sw_px * 0.50:.1f}" height="9" fill="#FFFFFF" fill-opacity="0.65" stroke="#CBD5E1" stroke-width="0.7" rx="1.5" />')
+
+                # Add 4-seat Dining corner in opposite end when Open Living & Dining Hall is spacious
+                if "dining" in rname_low and vw >= 185.0 and vh >= 115.0:
+                    d_tw, d_th = 34.0, 20.0
+                    d_tx = (vx + vw - d_tw - 14.0) if sx0 < vx + vw / 2.0 else (vx + 14.0)
+                    d_ty = vy + vh - d_th - 14.0 if has_top else vy + 14.0
+                    parts.append(f'<rect x="{d_tx:.1f}" y="{d_ty:.1f}" width="{d_tw:.1f}" height="{d_th:.1f}" fill="#FFFFFF" fill-opacity="0.7" stroke="#CBD5E1" stroke-width="0.9" rx="2" />')
+                    for cx_ch in (d_tx + 7, d_tx + d_tw - 13):
+                        parts.append(f'<rect x="{cx_ch:.1f}" y="{d_ty - 5:.1f}" width="6" height="4" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="0.6" rx="1" />')
+                        parts.append(f'<rect x="{cx_ch:.1f}" y="{d_ty + d_th + 1:.1f}" width="6" height="4" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="0.6" rx="1" />')
 
         return "".join(parts)
 
@@ -818,17 +857,32 @@ class SVGFloorPlanRenderer:
         vw: float,
         vh: float,
         unit: str,
+        view_door_pts: Optional[List[Tuple[float, float]]] = None,
     ) -> None:
-        """Renders crisp multi-line room labels that fit comfortably inside room boundaries."""
+        """Renders crisp multi-line room labels without overlapping fixtures or doors."""
+        view_door_pts = view_door_pts or []
         cx = vx + vw / 2.0
         cy = vy + vh / 2.0 + (8.0 if cat == "staircase" and vh > vw else 0.0)
-        pad_w = max(12.0, vw - 8.0)
 
-        font_name = 10.0 if vw >= 100.0 and vh >= 55.0 else (8.5 if vw >= 62.0 else 7.2)
-        font_dim = max(6.8, font_name - 1.2)
+        # Shift label center slightly clear of door swing or compact fixture band
+        has_top = cls._edge_has_door("top", vx, vy, vw, vh, view_door_pts)
+        has_bot = cls._edge_has_door("bottom", vx, vy, vw, vh, view_door_pts)
+        if cat == "bedroom" and vw >= 90.0 and vh >= 88.0 and vh < 135.0:
+            if not has_top:
+                cy += 12.0  # bed on top edge -> push label downward
+            elif not has_bot:
+                cy -= 12.0  # bed on bottom edge -> push label upward
+        elif cat in {"bathroom", "utility"} and vw <= 62.0 and vh >= 65.0:
+            if has_top and not has_bot:
+                cy += 8.0
+            elif has_bot and not has_top:
+                cy -= 8.0
+
+        pad_w = max(12.0, vw - 8.0)
+        font_name = 10.0 if vw >= 100.0 and vh >= 55.0 else (8.5 if vw >= 62.0 else 7.0)
+        font_dim = max(6.4, font_name - 1.2)
 
         name = room.name
-        # Wrap long room names onto at most 2 lines when narrow
         max_chars = max(7, int(pad_w / (font_name * 0.56)))
         lines: List[str] = []
         if len(name) <= max_chars:
@@ -847,11 +901,11 @@ class SVGFloorPlanRenderer:
 
         y_offset = -((len(lines) * 10) / 2.0) - (5.0 if vh >= 48.0 else 0.0)
         if cat == "staircase":
-            bg_w = min(vw - 8.0, max(54.0, max(len(l) for l in lines) * font_name * 0.58 + 10.0))
-            bg_h = len(lines[:2]) * (font_name + 2) + (22.0 if vh >= 45.0 else 12.0)
+            bg_w = min(vw - 6.0, max(58.0, max(len(l) for l in lines) * font_name * 0.60 + 12.0))
+            bg_h = len(lines[:2]) * (font_name + 2) + (28.0 if vh >= 45.0 else 14.0)
             svg.append(
-                f'<rect x="{cx - bg_w / 2:.1f}" y="{cy + y_offset - font_name:.1f}" width="{bg_w:.1f}" height="{bg_h:.1f}" '
-                f'fill="#FFF7ED" fill-opacity="0.92" rx="4" />'
+                f'<rect x="{cx - bg_w / 2:.1f}" y="{cy + y_offset - font_name - 2:.1f}" width="{bg_w:.1f}" height="{bg_h:.1f}" '
+                f'fill="#FFF7ED" fill-opacity="0.96" stroke="#FED7AA" stroke-width="0.6" rx="4" />'
             )
         for idx, line in enumerate(lines[:2]):
             svg.append(

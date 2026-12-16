@@ -72,12 +72,29 @@ All cases use explicit plot dimensions (no implicit fixed Marla-to-sq-ft assumpt
 
 ---
 
-## 4. Automated Test & Verification Summary
+## 4. Phase 10.2 Refinements, Automated Tests & Verification Summary
 
-- **Python Backend (`python -m pytest tests/ -v`)**: **112 passed, 1 skipped** (`test_e2e` requires running local gateway; `0` failures), including 18 new matrix (`25×45`, `25×50`, `35×65`, `50×90` in 1F & 2F plus `7M`/`2K`/Custom), orientation, 6-bed, edit round-trip, quality-score & infeasibility checks in [`tests/test_architectural_quality.py`](file:///C:/Users/Mueed/Desktop/smart%20plot_ai/tests/test_architectural_quality.py).
-- **Node.js API Gateway (`node tests/test_gateway.js` vs local `:8000` FastAPI)**: **10/10 passed** (FastAPI Working Set RAM measured at **`311.2 MB`**, `ml_loaded: true`, `ml_version: v2`; multi-floor gateway generation latency `401 ms`).
-- **Flutter Analysis & Tests**: `flutter analyze` **0 issues**; `flutter test` **34/34 passed**, including `svg_render_compatibility_test.dart` verifying `flutter_svg` 2.x renders the upgraded SVGs and furniture symbols without exceptions.
+### Phase 10.2 Architectural & SVG Polish (Local Verified Baseline)
+- **Ventilation & Zoning ([`recommendation_engine.py`](file:///C:/Users/Mueed/Desktop/smart%20plot_ai/backend/app/engine/recommendation_engine.py))**: Added `"drawing"` rooms to habitable cross-ventilation eligibility and enabled East-West axis cross-ventilation detection.
+- **Multi-Floor Proportions & Plumbing ([`multifloor_solver.py`](file:///C:/Users/Mueed/Desktop/smart%20plot_ai/backend/app/engine/multifloor_solver.py))**: Split elongated upper-floor front en-suite baths (`length >= 13.0 ft`) into a proportional en-suite bathroom plus an adjacent `Walk-In Dress / Closet` (`utility`).
+- **Architectural SVG Fixtures & Labels ([`svg_renderer.py`](file:///C:/Users/Mueed/Desktop/smart%20plot_ai/backend/app/renderer/svg_renderer.py))**: Added responsive narrow-sheet headers (`render_w < 750`), L-shaped kitchen counters, corner shower bays on qualifying baths, inward `is_bottom_sofa`-aware L-sofa + coffee table + 4-seat dining groupings on spacious Open Living & Dining halls, compact bed/bath label offsets, and staircase label contrast backdrops.
+- **Vertical Plumbing Stack Verification ([`test_architectural_quality.py`](file:///C:/Users/Mueed/Desktop/smart%20plot_ai/tests/test_architectural_quality.py))**: Added multi-floor plumbing stack overlap assertions (`>= 1.5 ft` X overlap between F1 bathrooms and GF wet zones).
+
+### Final Showcase Quality Scores (`FINAL_*.png` Visual Archive)
+- `25×45 ft` (1F South): Plan A **`100.0`**, Plan B **`99.8`** (`4` candidates evaluated)
+- `25×50 ft` (1F North): Plan A **`99.9`**, Plan B **`99.9`** (`4` candidates evaluated)
+- `25×50 ft` (2F North): Plan A **`99.5`**, Plan B **`97.2`** (`2` candidates evaluated)
+- `35×65 ft` (1F South): Plan A **`98.1`**, Plan B **`96.9`** (`4` candidates evaluated)
+- `35×65 ft` (2F East): Plan A **`98.9`**, Plan B **`97.8`** (`2` candidates evaluated)
+- `50×90 ft` (1F West): Plan A **`95.7`**, Plan B **`94.4`** (`4` candidates evaluated)
+- `50×90 ft` (2F South): Plan A **`95.2`**, Plan B **`95.2`** (`2` candidates evaluated)
+
+### Automated Test Results
+- **Python Backend (`python -m pytest tests/ -v --tb=short`)**: **112 passed, 1 skipped** (`test_e2e.py` skips cleanly when local gateway/backend servers are not running; `0` failures, `21.25s`), including plot-matrix (`25×45`, `25×50`, `35×65`, `50×90` 1F/2F plus `7M`/`2K`/Custom), orientation, 6-bed, plumbing-stack, edit round-trip, quality-score, and infeasibility checks in [`tests/test_architectural_quality.py`](file:///C:/Users/Mueed/Desktop/smart%20plot_ai/tests/test_architectural_quality.py).
+- **Node.js API Gateway (`node tests/test_gateway.js` vs local `:8000` FastAPI)**: **10/10 passed** (FastAPI Working Set RAM measured at **`310.7 MB`**; 2F gateway latency **`513.09 ms`**; independent floor request **`183.61 ms`**; validate-edit **`8.73 ms`**; apply-edit collision **`6.93 ms`**).
+- **Flutter Analysis & Tests**: `flutter analyze` **0 issues** (`64.6s`); `flutter test` **34 passed, 0 failed** (including [`svg_render_compatibility_test.dart`](file:///C:/Users/Mueed/Desktop/smart%20plot_ai/flutter_ai_module/test/svg_render_compatibility_test.dart); local-gateway integration/screenshot cases cleanly skipped when `:5000` is stopped).
 - **Total Verified Local Checks**: **156 passed, 0 failed**.
+- **Railway Cloud Deployment**: *Pending live redeploy verification after this commit.*
 
 ---
 

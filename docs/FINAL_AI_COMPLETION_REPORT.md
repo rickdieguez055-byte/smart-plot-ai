@@ -89,12 +89,12 @@ Audited read-only across `https://railway.com/workspace/usage`, `/workspace/plan
 
 ## 4. Complete Regression Test Results
 
-### Local Suites (Verified on Final Architectural Quality Upgrade)
-- **Python Backend (`python -m pytest tests/ -v`):** **112 passed, 1 skipped** (`test_e2e` requires running local gateway; `0` failures — includes `18` new architectural quality, 7-axis scoring, `25×45`/`25×50`/`35×65`/`50×90` 1F+2F, XML SVG, orientation, 6-bed, edit round-trip & infeasibility tests in `tests/test_architectural_quality.py` plus `tests/test_cloud_readiness.py`; FastAPI measured Working Set **`311.2 MB`** with `ml_loaded: true`, `ml_version: v2`)
-- **Node.js Gateway (`node tests/test_gateway.js`):** **10 passed, 0 failed** (health, payload validation, 2F plans, independent floor reqs, edit validate/apply, `429` rate limit)
-- **Flutter Static Analysis (`flutter analyze`):** **No issues found (`0 issues`)**
-- **Flutter Unit, Widget, Resilience, SVG & Integration (`flutter test`):** **34 passed, 0 failed** (includes `svg_render_compatibility_test.dart` verifying `flutter_svg` 2.x parses the upgraded architectural SVGs & furniture primitives cleanly, plus `cloud_resilience_test.dart` and widget/UI tests)
-- **Local Total:** **156 passed, 0 failed** *(plus full Phase 10 Before/After quality benchmark & 7-axis scores `94.4–100.0/100` in [`docs/FLOOR_PLAN_QUALITY_REPORT.md`](FLOOR_PLAN_QUALITY_REPORT.md))*
+### Local Suites (Verified on Phase 10.2 Architectural Quality Upgrade)
+- **Python Backend (`python -m pytest tests/ -v --tb=short`):** **112 passed, 1 skipped** (`test_e2e.py` skipped when local gateway/backend aren't started; `0` failures, `21.25s` — includes `18` architectural quality, 7-axis scoring, `25×45`/`25×50`/`35×65`/`50×90` 1F+2F, XML SVG, orientation, 6-bed, plumbing-stack, edit round-trip & infeasibility tests in `tests/test_architectural_quality.py` plus `tests/test_cloud_readiness.py`; FastAPI measured Working Set **`310.7 MB`** with `ml_loaded: true`, `ml_version: v2`)
+- **Node.js API Gateway (`node tests/test_gateway.js`):** **10 passed, 0 failed** (health, payload validation, 2F plans in `513.09 ms`, independent floor reqs in `183.61 ms`, edit validate/apply, `429` rate limit)
+- **Flutter Static Analysis (`flutter analyze`):** **No issues found (`0 issues`, `64.6s`)**
+- **Flutter Unit, Widget, Resilience & SVG Compatibility (`flutter test`):** **34 passed, 0 failed** (includes `svg_render_compatibility_test.dart` verifying `flutter_svg` 2.x renders upgraded architectural SVGs & furniture primitives cleanly, `cloud_resilience_test.dart`, and widget/UI tests; live-gateway screenshot/e2e specs gracefully skipped cleanly when local `:5000` is stopped)
+- **Local Total:** **156 passed, 0 failed** *(full Phase 10.2 Before/After quality benchmark & 7-axis scores `94.4–100.0/100` documented in [`docs/FLOOR_PLAN_QUALITY_REPORT.md`](FLOOR_PLAN_QUALITY_REPORT.md))*
 
 ### Remote macOS Cloud CI (`Codemagic Build 6b1c0a1cf000b5aea2208382`, Commit `efcde41`)
 - **Runner:** `mac_mini_m2` (`flutter: stable`, `xcode: latest`, `ios-unsigned-ipa`)

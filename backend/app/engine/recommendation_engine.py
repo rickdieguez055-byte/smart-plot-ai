@@ -78,21 +78,24 @@ class RecommendationEngine:
             )
 
         # 2. Window Exterior Exposure & Cross-Ventilation Analysis (Backed by Real Window Geometry)
-        habitable_rooms = [r for r in rooms if r.category in ["bedroom", "living", "kitchen"]]
+        habitable_rooms = [r for r in rooms if r.category in ["bedroom", "living", "drawing", "kitchen"]]
         rooms_with_ext_windows = {w.room_id for w in windows}
         ventilated_count = sum(1 for r in habitable_rooms if r.id in rooms_with_ext_windows)
 
         has_north_win = any(w.wall == "north" for w in windows)
         has_south_win = any(w.wall == "south" for w in windows)
-        cross_vent_possible = has_north_win and has_south_win
+        has_east_win = any(w.wall == "east" for w in windows)
+        has_west_win = any(w.wall == "west" for w in windows)
+        cross_vent_possible = (has_north_win and has_south_win) or (has_east_win and has_west_win)
 
         vent_desc = (
             f"Layout places verified exterior windows in {ventilated_count} of {len(habitable_rooms)} habitable rooms. "
         )
         if cross_vent_possible:
+            axis_lbl = "North-South" if (has_north_win and has_south_win) else "East-West"
             vent_desc += (
-                "Dual North-South window exposures establish natural stack-effect cross-ventilation, "
-                "allowing cool summer breezes to sweep through the living corridor into rear bedrooms."
+                f"Dual {axis_lbl} window exposures establish natural stack-effect cross-ventilation, "
+                "allowing cool breezes to sweep through the living corridor into rear bedrooms."
             )
         else:
             vent_desc += (
