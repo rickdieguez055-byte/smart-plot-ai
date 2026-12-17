@@ -94,7 +94,12 @@ All cases use explicit plot dimensions (no implicit fixed Marla-to-sq-ft assumpt
 - **Node.js API Gateway (`node tests/test_gateway.js` vs local `:8000` FastAPI)**: **10/10 passed** (FastAPI Working Set RAM measured at **`310.7 MB`**; 2F gateway latency **`513.09 ms`**; independent floor request **`183.61 ms`**; validate-edit **`8.73 ms`**; apply-edit collision **`6.93 ms`**).
 - **Flutter Analysis & Tests**: `flutter analyze` **0 issues** (`64.6s`); `flutter test` **34 passed, 0 failed** (including [`svg_render_compatibility_test.dart`](file:///C:/Users/Mueed/Desktop/smart%20plot_ai/flutter_ai_module/test/svg_render_compatibility_test.dart); local-gateway integration/screenshot cases cleanly skipped when `:5000` is stopped).
 - **Total Verified Local Checks**: **156 passed, 0 failed**.
-- **Railway Cloud Deployment**: *Pending live redeploy verification after this commit.*
+- **Railway Cloud Deployment & Live HTTPS Verification (`2e90a1ff`, Commit `816b1cd`)**:
+  - Deployed on Railway (`vigilant-delight` / `production` / `smart-plot-ai`, region `iad`, 1 replica, `1 GB` Trial cap, `$0` spent; logs confirmed ML V2 models pre-warmed + `FastAPI microservice is healthy` in `10s` + `[SmartPlot Gateway] Server running on http://0.0.0.0:8080`). Startup peak `593 MB` (`0.0892` cores), idle/previous replica `~704–709 MB` in 15-min Railway window.
+  - Live HTTPS health (`GET /health`): `HTTP 200`, `1.04s`, `ready: true`, `ai_microservice: healthy` (`7 ms`).
+  - Live HTTPS Plan A & Plan B generation across all 4 plot sizes (`25×45` 1F `2.12s`, `25×50` 1F `1.37s`, `25×50` 2F `1.58s`, `35×65` 1F `1.40s`, `35×65` 2F `1.53s`, `50×90` 1F `1.32s`, `50×90` 2F `1.78s`): **14/14 alternatives HTTP 200** (`ml_hybrid`, quality **`94.4–100.0`**, distinct Plan A & B, `staircase_aligned: true` on 2F, all **20/20** XML SVGs rendered to PNG and visually inspected).
+  - Live HTTPS editing & validation: `validate-edit` (`0.90s`, `is_valid=true`), `apply-edit` (`0.93s`, `is_valid=true` with regenerated `<svg>`), forced overlap collision (`0.63s`, `ROOM_OVERLAP`), infeasible `15×20` 6B (`HTTP 422 SPATIAL_INFEASIBILITY`, `0.80s`), and **3× concurrent generations** (`1.83s–1.91s`, all `HTTP 200`).
+  - **Mobile Binary Compatibility (`SmartPlot_AI_Final.apk` & `SmartPlot_AI_Final.ipa`)**: Both existing builds verified to embed `https://smart-plot-ai-production.up.railway.app` and render server SVGs dynamically via `SvgPicture.string`; **no APK/IPA rebuild is required** to display the upgraded architectural drawings.
 
 ---
 
